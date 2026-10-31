@@ -72,3 +72,15 @@ Décisions de l'équipe, qui priment sur le reste de la documentation. Une entr�
 
 - Décision : en `--predict`, une ligne invalide arrête le programme avec un message sur la sortie d'erreur et le code 84, sans prédiction. La lecture reste tolérante sur la forme : les champs après le trait sont optionnels et les espaces multiples sont acceptés.
 - Pourquoi : c'est la règle générale d'erreur du sujet. Les tests automatiques vérifient souvent qu'un fichier invalide renvoie 84.
+
+## D14 · Sans mode, l'analyzer prédit
+
+- Décision : `./my_torch_analyzer LOADFILE CHESSFILE`, sans `--predict` ni `--train`, lance la prédiction. `--help` (ou `-h`) s'utilise seul.
+- Pourquoi : dans l'usage du sujet, le mode est entre crochets, donc optionnel. Si l'autograder appelle sans mode, on prédit au lieu de tout rater avec 84. Le risque inverse (un test qui attendrait 84 sans mode) coûte au plus un test.
+
+## D15 · `make check-dump` exige les versions du dump
+
+- Décision : `make check-dump` échoue si l'image ne fournit pas Python 3.14 et numpy 2.3.5. Il copie dans l'image les fichiers du rendu (suivis par git ou non ignorés), sans accès réseau. La prédiction n'est vérifiée qu'une fois `my_torch_network.nn` présent.
+- Pourquoi : une copie locale de l'image peut être périmée. Celle du poste datait de 2025 et fournissait Python 3.12 et numpy 1.26, donc un check vert y aurait validé un environnement qui n'est pas celui de la correction. Sans réseau livré, une prédiction ne prouverait rien, et un faux fichier serait refusé dès que l'analyzer chargera vraiment le réseau.
+- Conséquence : en cas d'échec sur les versions, lancer `docker pull epitechcontent/epitest-docker`. Si Epitech change les versions de l'image, mettre à jour D01, `requirements.txt` et le script.
+

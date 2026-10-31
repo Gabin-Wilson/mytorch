@@ -1,0 +1,19 @@
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# RUF001 to RUF003 reject ambiguous unicode characters such as the en dash.
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["my_torch", "analyzer"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true

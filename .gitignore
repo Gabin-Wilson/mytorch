@@ -1,1 +1,12 @@
 ressources/
+/data/
+.venv/
+__pycache__/
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+/my_torch_analyzer
+/my_torch_generator
+*.nn
+!/my_torch_network.nn

@@ -11,11 +11,25 @@ Projet Epitech "A Clash of Kings" en deux parties :
 ./my_torch_generator config_file_1 nb_1 [config_file_2 nb_2...]
 ```
 
-Le réseau pré-entraîné livré est `my_torch_network.nn`.
+Le réseau pré-entraîné livré est `my_torch_network.nn`. Sans `--predict` ni `--train`, l'analyzer prédit. Toute erreur écrit un message sur la sortie d'erreur et sort avec le code 84.
 
 ## Commandes
 
 Les commandes sont listées ici au fur et à mesure qu'elles existent.
+
+| Commande | Effet |
+| --- | --- |
+| `make` | produit `my_torch_analyzer` à la racine à partir de `entrypoints/` |
+| `make re` | supprime puis reproduit les exécutables |
+| `make clean` | supprime les caches (Python, tests, lint) et la couverture |
+| `make fclean` | `clean`, plus les exécutables |
+| `make venv` | crée l'environnement de dev `.venv` avec `requirements-dev.txt` (`PYTHON=python3.12` pour choisir l'interpréteur) |
+| `make lint` | vérifie le lint et le format avec ruff |
+| `make test` | lance les tests |
+| `make verify` | lint, tests et couverture (au moins 80 % sur `my_torch` et `analyzer`) |
+| `make data` | extrait `datasets/dataset.tar.xz` dans `data/raw/` et vérifie le sha256 des 9 fichiers |
+| `make check-dump` | rejoue le rendu dans l'image `epitechcontent/epitest-docker` : versions (Python 3.14, numpy 2.3.5), `make re`, `clean`, `fclean`, `--help`, erreurs en 84 et, dès que `my_torch_network.nn` existe, une prédiction |
+| `./my_torch_analyzer --help` | affiche l'usage de l'analyzer |
 
 ## Documentation
 
