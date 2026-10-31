@@ -1,0 +1,260 @@
+{
+  "source": {
+    "check/10_pieces.txt": "8232f3bdf9077d88755aa2177d8f7a0dbe17e203933b001b65fc44737e85bf40",
+    "check/20_pieces.txt": "d785e850921ef2e52a58e8e6623d7602a59db95c43e52d9e119e80caca5e14d0",
+    "check/many_pieces.txt": "ea444d195e253688a9ea60484f7b8db5a840a546dc868f70d32f142dc736c5da",
+    "checkmate/10_pieces.txt": "16fc6f97766778bf6c0ce61f00cd745732219d1e40b3b3df6f283795df2251ff",
+    "checkmate/20_pieces.txt": "f65f141ce4126ff10a58353ae3ce8b746665e4e93fc7e001fd13b82ec3041ad2",
+    "checkmate/many_pieces.txt": "0071fb818bff35754dadefdc64d9ff32a05426e6f855cc765cf2ad41b0226e5b",
+    "nothing/10_pieces.txt": "e8194128f857e7e11a4e5fc0c83fc1f04668a7b430a795a8c8238865663b38eb",
+    "nothing/20_pieces.txt": "4632ebb6041f1eb53d3d66205ec7bbfc245b94add5ba614745f60826a2746b0d",
+    "nothing/many_pieces.txt": "f77d7385a71d22eb61d89e4f197fb290227ce7dfc213c4c04f6a7cbbb3b751ef"
+  },
+  "files": {
+    "check/10_pieces.txt": {
+      "lines": 75198,
+      "labels": {
+        "Check Black": 36744,
+        "Check White": 38454
+      },
+      "pieces": {
+        "min": 3,
+        "max": 9
+      }
+    },
+    "check/20_pieces.txt": {
+      "lines": 100000,
+      "labels": {
+        "Check Black": 46829,
+        "Check White": 53171
+      },
+      "pieces": {
+        "min": 10,
+        "max": 19
+      }
+    },
+    "check/many_pieces.txt": {
+      "lines": 74102,
+      "labels": {
+        "Check Black": 30140,
+        "Check White": 43962
+      },
+      "pieces": {
+        "min": 20,
+        "max": 32
+      }
+    },
+    "checkmate/10_pieces.txt": {
+      "lines": 45087,
+      "labels": {
+        "Checkmate Black": 21943,
+        "Checkmate White": 23144
+      },
+      "pieces": {
+        "min": 3,
+        "max": 9
+      }
+    },
+    "checkmate/20_pieces.txt": {
+      "lines": 100000,
+      "labels": {
+        "Checkmate Black": 46125,
+        "Checkmate White": 53875
+      },
+      "pieces": {
+        "min": 10,
+        "max": 19
+      }
+    },
+    "checkmate/many_pieces.txt": {
+      "lines": 28632,
+      "labels": {
+        "Checkmate Black": 11356,
+        "Checkmate White": 17276
+      },
+      "pieces": {
+        "min": 20,
+        "max": 32
+      }
+    },
+    "nothing/10_pieces.txt": {
+      "lines": 100000,
+      "labels": {
+        "Nothing": 100000
+      },
+      "pieces": {
+        "min": 2,
+        "max": 9
+      }
+    },
+    "nothing/20_pieces.txt": {
+      "lines": 100000,
+      "labels": {
+        "Nothing": 100000
+      },
+      "pieces": {
+        "min": 10,
+        "max": 19
+      }
+    },
+    "nothing/many_pieces.txt": {
+      "lines": 100000,
+      "labels": {
+        "Nothing": 100000
+      },
+      "pieces": {
+        "min": 20,
+        "max": 32
+      }
+    }
+  },
+  "classes": {
+    "Nothing": 300000,
+    "Check White": 135587,
+    "Check Black": 113713,
+    "Checkmate White": 94295,
+    "Checkmate Black": 79424
+  },
+  "facts": {
+    "lines": 723019,
+    "white_to_move": 334838,
+    "black_to_move": 388181,
+    "label_matches_rules": 723019,
+    "check_or_mate": 423019,
+    "color_is_waiting_side": 423019,
+    "stalemate": 0,
+    "double_check:Check": 1272,
+    "double_check:Checkmate": 849,
+    "castling_rights": 23677,
+    "en_passant": 209,
+    "one_king_each": 723019,
+    "impossible": 12
+  },
+  "duplicates": {
+    "lines": 7460,
+    "with_other_label": 0,
+    "unique_positions": 715559
+  },
+  "buckets": {
+    "10_pieces": {
+      "Check Black": 36744,
+      "Check White": 38454,
+      "Checkmate Black": 21943,
+      "Checkmate White": 23144,
+      "Nothing": 100000
+    },
+    "20_pieces": {
+      "Check Black": 46829,
+      "Check White": 53171,
+      "Checkmate Black": 46125,
+      "Checkmate White": 53875,
+      "Nothing": 100000
+    },
+    "many_pieces": {
+      "Check Black": 30140,
+      "Check White": 43962,
+      "Checkmate Black": 11356,
+      "Checkmate White": 17276,
+      "Nothing": 100000
+    }
+  },
+  "pieces": {
+    "Check": {
+      "3": 1658,
+      "4": 5233,
+      "5": 10052,
+      "6": 12191,
+      "7": 13426,
+      "8": 15359,
+      "9": 17279,
+      "10": 6941,
+      "11": 7798,
+      "12": 9618,
+      "13": 10523,
+      "14": 11923,
+      "15": 12070,
+      "16": 12248,
+      "17": 10975,
+      "18": 9937,
+      "19": 7967,
+      "20": 20027,
+      "21": 15321,
+      "22": 11994,
+      "23": 8811,
+      "24": 6445,
+      "25": 4277,
+      "26": 3024,
+      "27": 1826,
+      "28": 1145,
+      "29": 627,
+      "30": 369,
+      "31": 145,
+      "32": 91
+    },
+    "Checkmate": {
+      "3": 3620,
+      "4": 6419,
+      "5": 6768,
+      "6": 7101,
+      "7": 7108,
+      "8": 6966,
+      "9": 7105,
+      "10": 7080,
+      "11": 7945,
+      "12": 9201,
+      "13": 10496,
+      "14": 11485,
+      "15": 12179,
+      "16": 12215,
+      "17": 11312,
+      "18": 9910,
+      "19": 8177,
+      "20": 7292,
+      "21": 5629,
+      "22": 4442,
+      "23": 3438,
+      "24": 2630,
+      "25": 1891,
+      "26": 1280,
+      "27": 943,
+      "28": 547,
+      "29": 298,
+      "30": 153,
+      "31": 72,
+      "32": 17
+    },
+    "Nothing": {
+      "2": 3763,
+      "3": 5529,
+      "4": 7389,
+      "5": 13274,
+      "6": 15548,
+      "7": 16740,
+      "8": 18612,
+      "9": 19145,
+      "10": 9233,
+      "11": 9236,
+      "12": 10585,
+      "13": 9846,
+      "14": 11479,
+      "15": 10236,
+      "16": 11593,
+      "17": 9466,
+      "18": 10398,
+      "19": 7928,
+      "20": 19318,
+      "21": 13070,
+      "22": 14958,
+      "23": 9013,
+      "24": 11381,
+      "25": 5232,
+      "26": 8484,
+      "27": 2822,
+      "28": 6525,
+      "29": 1254,
+      "30": 4661,
+      "31": 458,
+      "32": 2824
+    }
+  }
+}

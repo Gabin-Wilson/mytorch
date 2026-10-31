@@ -39,6 +39,7 @@ verify: lint
 
 data: $(VENV_STAMP)
 	$(VPY) -m tools.data.extract
+	$(VPY) -m tools.data.split
 
 check-dump:
 	bash tools/check_dump.sh

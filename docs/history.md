@@ -54,3 +54,52 @@
 - `docs/decisions.md` : D15
 - Source : image `epitechcontent/epitest-docker` à jour (Python 3.14.4, numpy 2.3.5, matplotlib 3.10.7)
 
+### 2.01 · G.WI
+
+- `analyzer/fen.py` : `Board` (gelé), `parse_fen`, `FenError` ; placement, rois et trait vérifiés, champs optionnels vérifiés et complétés par défaut (D16), roque normalisé dans l'ordre `KQkq`
+- `analyzer/chessfile.py` : `Entry`, `read_chessfile` ; libellé à partir du premier jeton `Nothing`, `Check`, `Checkmate` ou `Stalemate`, lignes vides ignorées, erreurs avec fichier et numéro de ligne
+- `analyzer/constants.py` : constantes de l'échiquier, des libellés et des tranches de pièces
+- `tests/analyzer/test_fen.py` : FEN du sujet, index des cases, valeurs par défaut, 17 FEN invalides
+- `tests/analyzer/test_chessfile.py` : libellé optionnel, numéros de ligne, fichiers invalides, lecture des 723 019 lignes depuis l'archive versionnée (chargée une fois par session de tests)
+- `docs/decisions.md` : D16
+- Source : notation Forsyth-Edwards (FEN), spécification PGN standard, section 16.1
+
+### 2.02 · G.WI
+
+- `analyzer/labels/__init__.py` : découverte des schémas
+- `analyzer/labels/base.py` : `LabelScheme`, `LabelError`, registre `LABEL_SCHEMES`, `waiting_side` (camp qui n'a pas le trait)
+- `analyzer/labels/full5.py` : les 5 libellés complets
+- `analyzer/labels/canonical3.py` : `Nothing`, `Check`, `Checkmate`, avec un libellé refusé s'il désigne le camp qui a le trait
+- `tests/analyzer/test_labels.py` : aller-retour exact sur tout le dataset pour les deux schémas, libellés inconnus, index hors limites ; le chargeur du dataset vient de `test_chessfile.py`
+
+### 2.03 · G.WI
+
+- `analyzer/encoding/__init__.py` : découverte des encodeurs
+- `analyzer/encoding/base.py` : `Encoder`, registre `ENCODERS`, codes des cases et one-hot vectorisés
+- `analyzer/encoding/onehot.py` : `onehot769` (12 plans `PNBRQKpnbrqk` x 64 cases de a8 à h1, puis le bit de trait à 1 si les blancs jouent)
+- `analyzer/encoding/canonical.py` : `canonical768` et `flip` (rangées inversées, couleurs, trait, roque et prise en passant échangés)
+- `analyzer/data.py` : `encode_entries` (classe -1 pour une ligne sans libellé), `prepare_training_data`, `prepare_eval_data` ; `encoder` et `labels` obligatoires dans `metadata`, `augment = []` et `resample = "none"` par défaut, toute autre valeur refusée
+- `tests/analyzer/test_encoding.py` : index sur des positions connues, double retournement, 100 000 plateaux encodés en 0,15 s
+- `tests/analyzer/test_data.py` : types, libellés absents, métadonnées manquantes ou inconnues
+
+### 2.04 · G.WI
+
+- `tools/data/split.py` : dédoublonnage sur les 4 premiers champs, split 80/10/10 stratifié par libellé et tranche de pièces (graine 42), écart vérifié à 0,5 point au plus, écriture via un dossier temporaire, `data/splits/manifest.json` (empreinte du split)
+- `Makefile` : la cible data enchaîne extraction et split
+- `tests/tools/test_split.py` : split disjoint et complet, stratification, libellés conservés, déterminisme, doublon contradictoire refusé
+- `README.md` : commande make data mise à jour (même écart que 1.01)
+- Résultat : 715 559 positions uniques (train 572 448, val 71 554, test 71 557), écart maximal de 0,0011 point, empreinte `c62f11ab8129cfcd2256305c971a948a472db8ebbf13cb59ceb9d12d710d2124`
+
+### 2.05 · G.WI
+
+- `tools/data/analyze.py` : analyse parallèle des 9 fichiers avec python-chess, tableaux markdown de R00, figures
+- `runs/r00_dataset/analysis.json` : chiffres de R00 (écart : fichier de run en plus, pour que chaque chiffre de `results.md` sorte d'un run versionné)
+- `docs/figures/dataset_classes.png`, `docs/figures/dataset_buckets.png`, `docs/figures/dataset_pieces.png` : répartition des libellés, composition des tranches, nombre de pièces par état
+- `docs/results.md` : R00 avec méthode, run, figures et lecture du biais lié au nombre de pièces ; tous les chiffres de l'analyse initiale retrouvés
+- `README.md` : commande d'analyse (même écart que 1.01)
+- Source : python-chess 1.11.2 (`Board.is_checkmate`, `is_check`, `is_stalemate`, `checkers`, `status`)
+
+### 2.06 · G.WI
+
+- `tools/data/cache.py` : `training_data` et `eval_data` mémorisés dans `data/cache/<clé>.npz` ; clé = sha256 du fichier de split, métadonnées utiles (avec leurs valeurs par défaut), graine pour l'entraînement et empreinte du code du paquet `analyzer` (écart : l'empreinte du code n'est pas dans le plan) ; matrices binaires stockées en uint8 compressé (14 Mo et 0,9 s au lieu de 9 s pour le train), écriture atomique
+- `tests/tools/test_cache.py` : relecture du cache, changement de clé par option, split, graine ou code, valeurs non binaires conservées

@@ -84,3 +84,7 @@ Décisions de l'équipe, qui priment sur le reste de la documentation. Une entr�
 - Pourquoi : une copie locale de l'image peut être périmée. Celle du poste datait de 2025 et fournissait Python 3.12 et numpy 1.26, donc un check vert y aurait validé un environnement qui n'est pas celui de la correction. Sans réseau livré, une prédiction ne prouverait rien, et un faux fichier serait refusé dès que l'analyzer chargera vraiment le réseau.
 - Conséquence : en cas d'échec sur les versions, lancer `docker pull epitechcontent/epitest-docker`. Si Epitech change les versions de l'image, mettre à jour D01, `requirements.txt` et le script.
 
+## D16 · Format des champs FEN optionnels vérifié
+
+- Décision : en plus du placement, des rois et du trait, la lecture vérifie le format des champs optionnels. Le roque vaut `-` ou des lettres parmi `KQkq`, sans doublon. La prise en passant vaut `-` ou une case de `a1` à `h8`. Les compteurs sont des entiers positifs ou nuls. Un champ absent prend sa valeur par défaut (`-`, `-`, `0`, `1`).
+- Pourquoi : un champ au mauvais format signale une ligne corrompue, et D13 l'arrête en 84 au lieu de prédire sur une donnée douteuse. Le contrôle reste large : une case en passant improbable ou un compteur à 0 passe, pour ne pas refuser un fichier correct produit par un autre outil.
