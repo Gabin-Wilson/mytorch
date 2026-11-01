@@ -126,3 +126,15 @@
 - `tests/my_torch/test_losses.py` : valeurs à la main, logits de ±1000, moyenne pondérée, lissage, gradient numérique
 - `tests/my_torch/test_network.py` : développement des couches, noms des paramètres, gradient numérique du réseau complet, prédiction par lots, copies de `get_weights`, aller-retour de la spec, specs invalides
 - Source : Goodfellow, Bengio et Courville, "Deep Learning" (2016), section 6.2.2.3 (softmax stable)
+
+### 3.03 · L.BA
+
+- `my_torch/optimizers/__init__.py` : découverte des optimiseurs
+- `my_torch/optimizers/base.py` : `Optimizer`, registre `OPTIMIZERS`, état par nom de paramètre, `make_optimizer` ; la décroissance des poids ne touche pas les paramètres à une dimension (biais)
+- `my_torch/optimizers/sgd.py` : `sgd(momentum, nesterov)`
+- `my_torch/optimizers/adam.py` : `adam(beta1, beta2, eps)` et `adamw` (décroissance découplée)
+- `my_torch/schedules.py` : registre `SCHEDULES`, `constant`, `step(every, factor)`, `cosine(min_lr)`, `plateau(factor, patience, min_lr)`, `make_schedule` ; chaque calendrier reçoit le nombre d'époques (utile à cosine), plateau rejoue l'historique (perte de validation, sinon d'entraînement) et ne garde aucun état ; l'historique est décrit par un protocole, en attendant `History` (4.02)
+- `my_torch/defaults.py` : valeurs par défaut des optimiseurs et des calendriers
+- `tests/my_torch/test_optimizers.py` : XOR résolu avec sgd, momentum, nesterov, adam et adamw ; deux étapes d'adam et de momentum vérifiées à la main ; décroissance couplée et découplée
+- `tests/my_torch/test_schedules.py` : valeurs de chaque calendrier, plateau avec patience et plancher
+- Source : Adam, Kingma et Ba (2015), algorithme 1 ; AdamW, Loshchilov et Hutter (2019) ; Nesterov selon Sutskever et al. (2013) ; SGDR, Loshchilov et Hutter (2017) pour cosine
