@@ -34,6 +34,12 @@ SCHEDULE = {"type": "constant"}
 EARLY_STOPPING: dict[str, object] = {}
 # Values of loss.class_weights resolved by the trainer from the training labels.
 CLASS_WEIGHT_MODES = ("none", "balanced")
+# Early stopping options when the table is not empty. Without a validation set, the training
+# loss is monitored instead of a validation metric.
+STOP_MONITOR = "val_loss"
+STOP_MIN_DELTA = 0.0
+STOP_RESTORE_BEST = True
+FALLBACK_MONITOR = "train_loss"
 
 STEP_EVERY = 10
 STEP_FACTOR = 0.5

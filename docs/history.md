@@ -171,3 +171,11 @@
 - `my_torch/metrics.py` : `accuracy`, `confusion_matrix` (lignes = classes vraies), `classification_report` (précision, rappel, F1 et support par classe, F1 macro et pondéré), `log_loss`, `Report` et `ClassStats` gelés ; une division par zéro vaut 0, et le F1 macro ne compte que les classes présentes dans les libellés ou les prédictions
 - `my_torch/defaults.py` : plancher de probabilité de `log_loss`
 - `tests/my_torch/test_metrics.py` : cas construits calculés à la main, classe absente, classe prédite mais absente des libellés, entrées invalides
+
+### 4.02 · L.BA
+
+- `my_torch/trainer.py` : `EpochLog`, `History`, `Callback`, `fit` (mini-lots mélangés à chaque époque par le générateur de `training.seed`, lr donné par le calendrier, validation à chaque époque : perte logarithmique, exactitude, F1 macro), `EarlyStopping` (`monitor`, `patience`, `min_delta`, `restore_best` ; table vide = désactivé ; sans validation, la perte d'entraînement est suivie), `resolve_loss` (`class_weights` `none`, `balanced` = n / (classes présentes x effectif), ou liste) ; options d'arrêt anticipé vérifiées par `TrainConfig.from_dict` (fichier créé en 3.05, complété ici)
+- `my_torch/__init__.py` : API publique (réseau, entraînement, config, sauvegarde, métriques)
+- `my_torch/defaults.py` : valeurs par défaut de l'arrêt anticipé
+- `tests/my_torch/test_trainer.py` : jeu jouet appris (97 % en validation), XOR, même graine même historique, arrêt anticipé sur des libellés aléatoires avec restauration des meilleurs poids, métrique à maximiser, sans validation, calendrier appliqué, poids "balanced" transmis à la perte
+- Source : Prechelt, "Early Stopping, but when?" (1998) ; King et Zeng (2001) pour la pondération inverse des effectifs
