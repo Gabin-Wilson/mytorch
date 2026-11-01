@@ -1,0 +1,12 @@
+# B01: wall time of the same 6 short runs with 1, 2, 3 and 6 workers.
+
+[experiment]
+id = "b01_parallel"
+base = "configs/baseline.conf"
+seeds = [1, 2, 3, 4, 5, 6]
+eval_test = false
+# A quarter of the train split and 3 epochs keep the measure short.
+train_fraction = 0.25
+max_epochs = 3
+
+[variants.baseline]

@@ -88,3 +88,11 @@ Décisions de l'équipe, qui priment sur le reste de la documentation. Une entr�
 
 - Décision : en plus du placement, des rois et du trait, la lecture vérifie le format des champs optionnels. Le roque vaut `-` ou des lettres parmi `KQkq`, sans doublon. La prise en passant vaut `-` ou une case de `a1` à `h8`. Les compteurs sont des entiers positifs ou nuls. Un champ absent prend sa valeur par défaut (`-`, `-`, `0`, `1`).
 - Pourquoi : un champ au mauvais format signale une ligne corrompue, et D13 l'arrête en 84 au lieu de prédire sur une donnée douteuse. Le contrôle reste large : une case en passant improbable ou un compteur à 0 passe, pour ne pas refuser un fichier correct produit par un autre outil.
+
+## D17 · Référence MLP 512/256
+
+- Décision : la référence des expériences (`configs/reference.conf`) est un MLP 769 -> 512 relu -> dropout 0,2 -> 256 relu -> 5, entraîné avec adam (0,001), des lots de 256, un calendrier plateau et un arrêt anticipé sur la perte de validation. Son meilleur run de E01 est le premier réseau livré.
+- Pourquoi : deux couches cachées donnent un premier livrable plus solide que l'exemple à une couche du plan, pour un coût encore faible (527 000 paramètres, 34 s par époque avec un fil). Chaque réglage sera remis en cause une variable à la fois dans la Partie 5.
+- Preuve : E01 (85,9 % en validation, 85,6 % en test sur 3 graines).
+- Conséquence : la référence change dès qu'une expérience de la Partie 5 gagne, et le réseau livré avec elle.
+

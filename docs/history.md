@@ -103,3 +103,137 @@
 
 - `tools/data/cache.py` : `training_data` et `eval_data` mémorisés dans `data/cache/<clé>.npz` ; clé = sha256 du fichier de split, métadonnées utiles (avec leurs valeurs par défaut), graine pour l'entraînement et empreinte du code du paquet `analyzer` (écart : l'empreinte du code n'est pas dans le plan) ; matrices binaires stockées en uint8 compressé (14 Mo et 0,9 s au lieu de 9 s pour le train), écriture atomique
 - `tests/tools/test_cache.py` : relecture du cache, changement de clé par option, split, graine ou code, valeurs non binaires conservées
+
+### 3.01 · L.BA
+
+- `my_torch/layers/__init__.py` : découverte des couches
+- `my_torch/layers/base.py` : `Layer`, `Activation` (couche sans paramètre), registre `LAYERS`, `spec` et `from_spec` génériques
+- `my_torch/layers/dense.py` : `dense` (`units`, `init`, `bias_init`), gradients écrits en place dans des tampons fixes
+- `my_torch/layers/activations.py` : `identity`, `relu`, `leaky_relu(alpha)`, `elu(alpha)`, `tanh`, `sigmoid` (écrite avec tanh pour ne pas déborder)
+- `my_torch/initializers.py` : registre `INITIALIZERS`, `zeros`, `normal(std)`, `uniform(limit)`, Xavier, He et LeCun (uniforme et normale) ; un initialiseur se donne par son nom ou par une table avec ses paramètres
+- `my_torch/defaults.py` : dtype float32, initialiseur par défaut selon l'activation suivante, valeurs par défaut des paramètres
+- `tests/my_torch/gradcheck.py` : gradient par différences finies centrées en float64, erreur relative en norme
+- `tests/my_torch/test_dense.py` : forme, valeurs, gradient numérique, tampons en place, aller-retour de `spec`
+- `tests/my_torch/test_activations.py` : valeurs connues, gradient numérique de chaque activation, float32 et valeurs extrêmes
+- `tests/my_torch/test_initializers.py` : variance conforme à la formule à 3 % près sur 150 000 poids, bornes des lois uniformes
+- Source : Glorot et Bengio (2010), He et al. (2015), LeCun et al. (1998, "Efficient BackProp")
+
+### 3.02 · L.BA
+
+- `my_torch/losses.py` : registre `LOSSES`, `softmax_cross_entropy` (softmax fusionné, soustraction du max, poids de classe en moyenne pondérée, lissage des libellés), `mse` (cibles ou indices de classe), `softmax`, `make_loss`
+- `my_torch/network.py` : `Network` (contrat 4.5 sauf `predict_mc`, prévu en 3.04), `build_network`, `expand_layers` (`activation` d'une couche développée en couche à part, initialiseur choisi selon l'activation suivante et écrit dans la spec) ; `set_weights` copie en place et refuse tout nom ou forme qui ne correspond pas ; erreurs de spec avec l'index de la couche
+- `my_torch/defaults.py` : taille de lot de prédiction
+- `tests/my_torch/test_losses.py` : valeurs à la main, logits de ±1000, moyenne pondérée, lissage, gradient numérique
+- `tests/my_torch/test_network.py` : développement des couches, noms des paramètres, gradient numérique du réseau complet, prédiction par lots, copies de `get_weights`, aller-retour de la spec, specs invalides
+- Source : Goodfellow, Bengio et Courville, "Deep Learning" (2016), section 6.2.2.3 (softmax stable)
+
+### 3.03 · L.BA
+
+- `my_torch/optimizers/__init__.py` : découverte des optimiseurs
+- `my_torch/optimizers/base.py` : `Optimizer`, registre `OPTIMIZERS`, état par nom de paramètre, `make_optimizer` ; la décroissance des poids ne touche pas les paramètres à une dimension (biais)
+- `my_torch/optimizers/sgd.py` : `sgd(momentum, nesterov)`
+- `my_torch/optimizers/adam.py` : `adam(beta1, beta2, eps)` et `adamw` (décroissance découplée)
+- `my_torch/schedules.py` : registre `SCHEDULES`, `constant`, `step(every, factor)`, `cosine(min_lr)`, `plateau(factor, patience, min_lr)`, `make_schedule` ; chaque calendrier reçoit le nombre d'époques (utile à cosine), plateau rejoue l'historique (perte de validation, sinon d'entraînement) et ne garde aucun état ; l'historique est décrit par un protocole, en attendant `History` (4.02)
+- `my_torch/defaults.py` : valeurs par défaut des optimiseurs et des calendriers
+- `tests/my_torch/test_optimizers.py` : XOR résolu avec sgd, momentum, nesterov, adam et adamw ; deux étapes d'adam et de momentum vérifiées à la main ; décroissance couplée et découplée
+- `tests/my_torch/test_schedules.py` : valeurs de chaque calendrier, plateau avec patience et plancher
+- Source : Adam, Kingma et Ba (2015), algorithme 1 ; AdamW, Loshchilov et Hutter (2019) ; Nesterov selon Sutskever et al. (2013) ; SGDR, Loshchilov et Hutter (2017) pour cosine
+
+### 3.04 · L.BA
+
+- `my_torch/layers/dropout.py` : `dropout(rate)` inversé, masque tiré d'un générateur dérivé de celui du build, actif en entraînement ou en mode MC
+- `my_torch/network.py` : `predict_mc` (moyenne et écart type des probabilités sur N passes), protocole `Stochastic` pour trouver les couches qui acceptent un générateur MC sans modifier `Layer`
+- `tests/my_torch/test_dropout.py` : espérance conservée sur 800 000 valeurs, inactif en inférence, masque réutilisé au backward, `predict_mc` reproductible à graine fixe et égal à la moyenne des passes, inférence intacte après MC
+- Source : Srivastava et al. (2014), dropout ; Gal et Ghahramani (2016), MC dropout
+
+### 3.05 · L.BA
+
+- `my_torch/serialization.py` : format `.nn` v1 (`MYTORCH-NN 1`, en-tête JSON sur une ligne, poids float32 little-endian), `save` atomique (fichier temporaire puis rename), `load`, `LoadedNetwork`, `NetworkFileError` ; au chargement le réseau est reconstruit avec la graine de l'en-tête (ou celle de l'entraînement si elle est absente), donc les masques de dropout restent reproductibles
+- `my_torch/trainer.py` : `TrainConfig` seul (écart : le fichier est prévu en 4.02, mais `save` et `load` en ont besoin dès maintenant), `from_dict` avec valeurs par défaut de `val_ratio`, `loss`, `schedule` et `early_stopping`, et erreurs qui nomment la clé fautive
+- `my_torch/defaults.py` : valeurs par défaut des entrées d'entraînement facultatives
+- `tests/my_torch/test_serialization.py` : aller-retour bit à bit et prédictions identiques, en-tête lisible sur deux lignes, écriture atomique, 15 fichiers corrompus rejetés (magie, version, JSON, poids tronqués, tenseur absent, forme, offset, clé absente, graine, config, réseau...), validation de `TrainConfig`
+- Écart au contrat 4.9 : `save(path, network, training, *, seed=None, trained=None)` et `LoadedNetwork` gagne `seed` et `trained`, pour remplir les champs de l'en-tête que la signature ne fournissait pas
+
+### 3.06 · L.BA
+
+- `my_torch/config.py` : `NetworkConfig`, `load_config`, `parse_config` (sections `network`, `training`, `metadata` facultative), `merge` (fusion profonde, listes remplacées), `ConfigError` ; réseau, perte, optimiseur et calendrier construits une fois pour valider, et chaque erreur nomme la clé fautive (`network.layers[1]`, `training.optimizer`...)
+- `my_torch/generator.py` : `main` (aide du sujet, paires `config_file nb`, toutes les configs validées avant d'écrire, erreurs sur stderr en 84), `generate` (`<nom>_<i>.nn` dans le dossier courant, graine `training.seed + i` enregistrée dans l'en-tête)
+- `entrypoints/my_torch_generator.py` : point d'entrée, copié par make en `./my_torch_generator`
+- `Makefile` : `my_torch_generator` ajouté à `BINARIES`
+- `configs/baseline.conf` : MLP 769 -> 256 relu -> dropout 0,2 -> 5, réglages de l'exemple du plan
+- `my_torch/defaults.py` : modes `none` et `balanced` de `class_weights`
+- `tests/my_torch/test_config.py` : config valide, défauts, chemins de clé dans les erreurs, `merge`
+- `tests/e2e/test_generator.py` : aide, 3 réseaux aux poids différents, même graine même fichier, erreurs en 84 sans fichier écrit
+- `README.md` : commandes du générateur (même écart que 1.01)
+
+### 4.01 · L.BA
+
+- `my_torch/metrics.py` : `accuracy`, `confusion_matrix` (lignes = classes vraies), `classification_report` (précision, rappel, F1 et support par classe, F1 macro et pondéré), `log_loss`, `Report` et `ClassStats` gelés ; une division par zéro vaut 0, et le F1 macro ne compte que les classes présentes dans les libellés ou les prédictions
+- `my_torch/defaults.py` : plancher de probabilité de `log_loss`
+- `tests/my_torch/test_metrics.py` : cas construits calculés à la main, classe absente, classe prédite mais absente des libellés, entrées invalides
+
+### 4.02 · L.BA
+
+- `my_torch/trainer.py` : `EpochLog`, `History`, `Callback`, `fit` (mini-lots mélangés à chaque époque par le générateur de `training.seed`, lr donné par le calendrier, validation à chaque époque : perte logarithmique, exactitude, F1 macro), `EarlyStopping` (`monitor`, `patience`, `min_delta`, `restore_best` ; table vide = désactivé ; sans validation, la perte d'entraînement est suivie), `resolve_loss` (`class_weights` `none`, `balanced` = n / (classes présentes x effectif), ou liste) ; options d'arrêt anticipé vérifiées par `TrainConfig.from_dict` (fichier créé en 3.05, complété ici)
+- `my_torch/__init__.py` : API publique (réseau, entraînement, config, sauvegarde, métriques)
+- `my_torch/defaults.py` : valeurs par défaut de l'arrêt anticipé
+- `tests/my_torch/test_trainer.py` : jeu jouet appris (97 % en validation), XOR, même graine même historique, arrêt anticipé sur des libellés aléatoires avec restauration des meilleurs poids, métrique à maximiser, sans validation, calendrier appliqué, poids "balanced" transmis à la perte
+- Source : Prechelt, "Early Stopping, but when?" (1998) ; King et Zeng (2001) pour la pondération inverse des effectifs
+
+### 4.03 · L.BA
+
+- `analyzer/training.py` : `load_network` (erreur de fichier rapportée avec LOADFILE), `check_compatible` (taille de l'encodeur = entrée du réseau, nombre de classes du schéma = sortie du réseau), `split_entries` (stratifié par libellé, ordre du fichier conservé), `train_network`, `progress` (une ligne par époque sur stdout)
+- `analyzer/main.py` : `--train` branché (lecture, découpage `val_ratio` avec la graine de la config, préparation, entraînement, sauvegarde dans SAVEFILE ou LOADFILE avec graine conservée et nombre d'époques cumulé)
+- `tests/analyzer/test_training.py` : découpage stratifié et reproductible, réseaux incompatibles refusés, `--train` sur 5 000 lignes du dataset (perte de validation en baisse, LOADFILE intact avec `--save`), sans `--save`, erreurs en 84
+- `tests/e2e/test_analyzer_cli.py` : vrai réseau en fixture, entraînement qui sauve un réseau chargeable, réseau incompatible ou fichier qui n'est pas un réseau en 84
+- `tests/analyzer/test_cli.py` : le test des modes valides vérifie l'aiguillage avec `train` et `predict` remplacés (écart : fichier hors de la tâche, ses fonctions vides n'existent plus)
+
+### 4.04 · L.BA
+
+- `analyzer/predict.py` : `predict_labels` (libellés attendus retirés avant l'encodage, prédiction par lots, ou moyenne de `metadata.mc_samples` passes MC dropout avec la graine de l'entraînement, décodage en libellés complets par le schéma du réseau), `mc_samples` vérifié
+- `analyzer/main.py` : `--predict` branché ; tout est calculé avant d'écrire, donc une erreur ne laisse aucune prédiction partielle sur stdout
+- `analyzer/constants.py` : nombre de passes MC par défaut
+- `tests/analyzer/test_predict.py` : ordre du fichier sur un réseau aux poids connus, libellés attendus ignorés, schéma `canonical3` décodé, `mc_samples` respecté et reproductible, 100 000 lignes du dataset prédites en 2,7 s avec un MLP 512/256
+- `tests/e2e/test_analyzer_cli.py` : une ligne par plateau, ordre conservé, ligne invalide en 84 sans sortie
+
+### 2.04 (correctif) · L.BA
+
+- `tools/data/split.py` : fichiers du split et manifeste écrits en LF sur toutes les plateformes ; sous Windows ils sortaient en CRLF et l'empreinte valait `aaa41dcf...` au lieu de `c62f11ab...` pour un contenu identique
+- `tests/tools/test_split.py` : aucun retour chariot dans les fichiers écrits
+
+### 4.05 · L.BA
+
+- `tools/bench/__init__.py` : paquet vide
+- `tools/bench/run.py` : `load_experiment` (section `experiment` et variantes vérifiées), `plan_jobs` (config de base fusionnée avec la variante, graine du run, plafond `max_epochs`, config validée avant tout calcul), `run_job` (données par le cache de 2.06, sous-ensemble stratifié à graine fixe si `train_fraction` < 1, `train_network` comme l'analyzer, évaluation sur val et sur test si `eval_test`), `run_experiment`, `main` ; chaque run écrit `config.json`, `history.json`, `metrics.json` (rapport global et par tranche, empreinte du split, paramètres, temps) et `model.nn`
+- `tools/bench/evaluate.py` : `evaluate`, `evaluate_loaded`, `EvalResult` ; prédiction par `predict_labels` puis comparaison sur les 5 libellés complets, globalement et par tranche de pièces
+- `tests/tools/test_run.py` : expérience à 2 variantes et 2 graines sur un petit split, fichiers et contenu des runs, `train_fraction` et `max_epochs`, reproductibilité, passage par le cache et `train_network`, expériences invalides
+- `README.md` : commande du lanceur (même écart que 1.01)
+- Écart au contrat 4.16 : `run_experiment` accepte aussi `splits_dir`, `runs_dir` et `cache_dir` (valeurs par défaut du dépôt), pour les tests
+
+### 4.06 · L.BA
+
+- `tools/bench/parallel.py` : `run_many` (1 worker : dans le processus courant ; sinon pool de processus neufs, lancés en spawn avec les variables de fils BLAS à 1, un run par processus), `pool_map`, `single_thread_blas` (environnement restauré après), `benchmark` et `main` (mesure pour plusieurs nombres de workers, `timing.json`, figure)
+- `tools/bench/run.py` : option `--workers`, `run_experiment` passe par `run_many`
+- `tests/tools/test_parallel.py` : un seul fil BLAS dans les workers, environnement restauré, mêmes métriques et mêmes poids en 1 ou 3 workers, mesure écrite
+- `tests/tools/test_run.py` : `main` vérifié avec `--workers`
+- `experiments/b01_parallel.toml`, `runs/b01_parallel/` : 6 runs courts mesurés avec 1, 2, 3 et 6 workers (fichiers en plus, validés avant)
+- `docs/figures/b01_speedup.png` : temps et accélération
+- `docs/results.md` : B01 (82,3 s en séquentiel, 18,5 s avec 6 workers, accélération 4,44, résultats identiques)
+- `README.md` : commandes `--workers` et mesure B01 (même écart que 1.01)
+
+### 4.07 · L.BA
+
+- `tools/bench/report.py` : `load_runs`, tableaux markdown prêts à coller (par variante : exactitude et F1 macro en validation, F1 des deux mats, écart train - val à la meilleure époque, époques, secondes par époque, paramètres ; exactitude par tranche ; scores de test s'ils existent), moyenne ± écart type sur les graines
+- `tools/bench/plot.py` : courbes de perte et d'exactitude de tous les runs sur un même graphe (train en trait plein, val en tirets, une couleur par variante), matrice de confusion du meilleur run en validation, barres par variante avec écart type ; figures `docs/figures/<préfixe>_{curves,confusion,bars}.png`
+- `README.md` : commandes de rapport et de figures (même écart que 1.01)
+
+### 4.08 · L.BA
+
+- `configs/reference.conf` : MLP 769 -> 512 relu -> dropout 0,2 -> 256 relu -> 5, réglages d'entraînement de la base
+- `experiments/e01_baseline.toml` : référence, 3 graines, évaluée sur val et test
+- `runs/e01_baseline/` : 3 runs (13 à 14 époques, arrêt anticipé)
+- `my_torch_network.nn` : run de la graine 3 (85,93 % en validation, 85,53 % en test, 2,1 Mo) ; sortie de l'exemple `full` du sujet sur ses 5 plateaux, `make check-dump` vert avec prédiction
+- `docs/figures/e01_curves.png`, `docs/figures/e01_confusion.png`, `docs/figures/e01_bars.png` : courbes, confusion du run livré, scores
+- `docs/results.md` : E01 (85,88 ± 0,08 % en validation, 85,58 ± 0,05 % en test)
+- `docs/decisions.md` : D17
+- `README.md` : provenance du réseau livré et commande pour le refaire
