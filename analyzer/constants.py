@@ -31,3 +31,5 @@ DEFAULT_RESAMPLE = "none"
 
 # Piece count buckets of the provided dataset: (highest piece count, name).
 PIECE_BUCKETS = ((9, "10_pieces"), (19, "20_pieces"), (BOARD_SQUARES, "many_pieces"))
+# Number of MC dropout passes averaged at prediction when the network metadata gives none.
+DEFAULT_MC_SAMPLES = 0

@@ -29,6 +29,7 @@ def run(*args: str, cwd: Path) -> subprocess.CompletedProcess[str]:
 
 
 EPOCHS = 2
+LABELS = ("Nothing", "Check White", "Check Black", "Checkmate White", "Checkmate Black")
 BOARDS = """rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3 Checkmate Black
 rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1 Nothing
 rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq d3 0 1 Nothing
@@ -104,6 +105,24 @@ def test_valid_predictions_succeed(args: list[str], workdir: Path) -> None:
     result = run(*args, cwd=workdir)
     assert result.returncode == EXIT_SUCCESS
     assert result.stderr == ""
+    assert len(result.stdout.splitlines()) == len(BOARDS.splitlines())
+    assert set(result.stdout.splitlines()) <= set(LABELS)
+
+
+def test_predictions_follow_the_file_order(workdir: Path) -> None:
+    lines = BOARDS.splitlines()
+    forward = run("--predict", "net.nn", "boards.txt", cwd=workdir).stdout.splitlines()
+    (workdir / "reversed.txt").write_text("\n".join(reversed(lines)) + "\n")
+    backward = run("--predict", "net.nn", "reversed.txt", cwd=workdir).stdout.splitlines()
+    assert backward == forward[::-1]
+
+
+def test_invalid_board_prints_no_prediction(workdir: Path) -> None:
+    (workdir / "bad.txt").write_text(BOARDS + "8/8/8 w\n")
+    result = run("--predict", "net.nn", "bad.txt", cwd=workdir)
+    assert result.returncode == EXIT_ERROR
+    assert result.stdout == ""
+    assert "line 6" in result.stderr
 
 
 @pytest.mark.parametrize(

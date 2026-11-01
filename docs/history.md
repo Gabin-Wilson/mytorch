@@ -187,3 +187,11 @@
 - `tests/analyzer/test_training.py` : découpage stratifié et reproductible, réseaux incompatibles refusés, `--train` sur 5 000 lignes du dataset (perte de validation en baisse, LOADFILE intact avec `--save`), sans `--save`, erreurs en 84
 - `tests/e2e/test_analyzer_cli.py` : vrai réseau en fixture, entraînement qui sauve un réseau chargeable, réseau incompatible ou fichier qui n'est pas un réseau en 84
 - `tests/analyzer/test_cli.py` : le test des modes valides vérifie l'aiguillage avec `train` et `predict` remplacés (écart : fichier hors de la tâche, ses fonctions vides n'existent plus)
+
+### 4.04 · L.BA
+
+- `analyzer/predict.py` : `predict_labels` (libellés attendus retirés avant l'encodage, prédiction par lots, ou moyenne de `metadata.mc_samples` passes MC dropout avec la graine de l'entraînement, décodage en libellés complets par le schéma du réseau), `mc_samples` vérifié
+- `analyzer/main.py` : `--predict` branché ; tout est calculé avant d'écrire, donc une erreur ne laisse aucune prédiction partielle sur stdout
+- `analyzer/constants.py` : nombre de passes MC par défaut
+- `tests/analyzer/test_predict.py` : ordre du fichier sur un réseau aux poids connus, libellés attendus ignorés, schéma `canonical3` décodé, `mc_samples` respecté et reproductible, 100 000 lignes du dataset prédites en 2,7 s avec un MLP 512/256
+- `tests/e2e/test_analyzer_cli.py` : une ligne par plateau, ordre conservé, ligne invalide en 84 sans sortie

@@ -7,6 +7,7 @@ from analyzer.cli import HELP, SYNOPSIS, Command, check_files, parse_args
 from analyzer.constants import EXIT_ERROR, EXIT_SUCCESS, PROGRAM_NAME
 from analyzer.data import prepare_eval_data, prepare_training_data
 from analyzer.errors import AnalyzerError, UsageError
+from analyzer.predict import predict_labels
 from analyzer.training import load_network, progress, split_entries, train_network
 from my_torch.serialization import save
 
@@ -57,7 +58,10 @@ def train(command: Command) -> None:
 
 
 def predict(command: Command) -> None:
-    pass
+    loaded = load_network(command.load)
+    labels = predict_labels(loaded, read_chessfile(command.chess, require_label=False))
+    if labels:
+        sys.stdout.write("\n".join(labels) + "\n")
 
 
 def report(message: str) -> None:
