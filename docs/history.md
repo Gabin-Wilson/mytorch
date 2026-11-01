@@ -153,3 +153,15 @@
 - `my_torch/defaults.py` : valeurs par défaut des entrées d'entraînement facultatives
 - `tests/my_torch/test_serialization.py` : aller-retour bit à bit et prédictions identiques, en-tête lisible sur deux lignes, écriture atomique, 15 fichiers corrompus rejetés (magie, version, JSON, poids tronqués, tenseur absent, forme, offset, clé absente, graine, config, réseau...), validation de `TrainConfig`
 - Écart au contrat 4.9 : `save(path, network, training, *, seed=None, trained=None)` et `LoadedNetwork` gagne `seed` et `trained`, pour remplir les champs de l'en-tête que la signature ne fournissait pas
+
+### 3.06 · L.BA
+
+- `my_torch/config.py` : `NetworkConfig`, `load_config`, `parse_config` (sections `network`, `training`, `metadata` facultative), `merge` (fusion profonde, listes remplacées), `ConfigError` ; réseau, perte, optimiseur et calendrier construits une fois pour valider, et chaque erreur nomme la clé fautive (`network.layers[1]`, `training.optimizer`...)
+- `my_torch/generator.py` : `main` (aide du sujet, paires `config_file nb`, toutes les configs validées avant d'écrire, erreurs sur stderr en 84), `generate` (`<nom>_<i>.nn` dans le dossier courant, graine `training.seed + i` enregistrée dans l'en-tête)
+- `entrypoints/my_torch_generator.py` : point d'entrée, copié par make en `./my_torch_generator`
+- `Makefile` : `my_torch_generator` ajouté à `BINARIES`
+- `configs/baseline.conf` : MLP 769 -> 256 relu -> dropout 0,2 -> 5, réglages de l'exemple du plan
+- `my_torch/defaults.py` : modes `none` et `balanced` de `class_weights`
+- `tests/my_torch/test_config.py` : config valide, défauts, chemins de clé dans les erreurs, `merge`
+- `tests/e2e/test_generator.py` : aide, 3 réseaux aux poids différents, même graine même fichier, erreurs en 84 sans fichier écrit
+- `README.md` : commandes du générateur (même écart que 1.01)

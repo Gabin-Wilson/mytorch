@@ -3,7 +3,7 @@ VENV		:= .venv
 VPY		:= $(VENV)/bin/python
 VENV_STAMP	:= $(VENV)/.installed
 
-BINARIES	:= my_torch_analyzer
+BINARIES	:= my_torch_analyzer my_torch_generator
 
 all: $(BINARIES)
 

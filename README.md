@@ -19,7 +19,7 @@ Les commandes sont listées ici au fur et à mesure qu'elles existent.
 
 | Commande | Effet |
 | --- | --- |
-| `make` | produit `my_torch_analyzer` à la racine à partir de `entrypoints/` |
+| `make` | produit `my_torch_analyzer` et `my_torch_generator` à la racine à partir de `entrypoints/` |
 | `make re` | supprime puis reproduit les exécutables |
 | `make clean` | supprime les caches (Python, tests, lint) et la couverture |
 | `make fclean` | `clean`, plus les exécutables |
@@ -31,6 +31,8 @@ Les commandes sont listées ici au fur et à mesure qu'elles existent.
 | `python3 -m tools.data.analyze` | recalcule l'analyse du dataset (R00) après `make data` : `runs/r00_dataset/analysis.json` et `docs/figures/dataset_*.png` (dans le venv) |
 | `make check-dump` | rejoue le rendu dans l'image `epitechcontent/epitest-docker` : versions (Python 3.14, numpy 2.3.5), `make re`, `clean`, `fclean`, `--help`, erreurs en 84 et, dès que `my_torch_network.nn` existe, une prédiction |
 | `./my_torch_analyzer --help` | affiche l'usage de l'analyzer |
+| `./my_torch_generator configs/baseline.conf 3` | crée `baseline_1.nn` à `baseline_3.nn` dans le dossier courant, graine du réseau i : `training.seed + i` |
+| `./my_torch_generator --help` | affiche l'usage du générateur |
 
 ## Documentation
 

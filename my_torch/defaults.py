@@ -30,6 +30,8 @@ VAL_RATIO = 0.1
 LOSS = {"type": "softmax_cross_entropy"}
 SCHEDULE = {"type": "constant"}
 EARLY_STOPPING: dict[str, object] = {}
+# Values of loss.class_weights resolved by the trainer from the training labels.
+CLASS_WEIGHT_MODES = ("none", "balanced")
 
 STEP_EVERY = 10
 STEP_FACTOR = 0.5
