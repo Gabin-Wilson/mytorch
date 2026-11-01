@@ -195,3 +195,8 @@
 - `analyzer/constants.py` : nombre de passes MC par défaut
 - `tests/analyzer/test_predict.py` : ordre du fichier sur un réseau aux poids connus, libellés attendus ignorés, schéma `canonical3` décodé, `mc_samples` respecté et reproductible, 100 000 lignes du dataset prédites en 2,7 s avec un MLP 512/256
 - `tests/e2e/test_analyzer_cli.py` : une ligne par plateau, ordre conservé, ligne invalide en 84 sans sortie
+
+### 2.04 (correctif) · L.BA
+
+- `tools/data/split.py` : fichiers du split et manifeste écrits en LF sur toutes les plateformes ; sous Windows ils sortaient en CRLF et l'empreinte valait `aaa41dcf...` au lieu de `c62f11ab...` pour un contenu identique
+- `tests/tools/test_split.py` : aucun retour chariot dans les fichiers écrits

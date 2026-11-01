@@ -134,7 +134,9 @@ def split_dataset(
             "max_stratum_gap_points": round(gap, 4),
             "splits": summaries,
         }
-        (staging / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n")
+        (staging / MANIFEST).write_text(
+            json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
+        )
         shutil.rmtree(destination, ignore_errors=True)
         staging.rename(destination)
     finally:
@@ -144,7 +146,9 @@ def split_dataset(
 
 def _write(directory: Path, name: str, positions: Sequence[Position]) -> dict[str, Any]:
     path = directory / f"{name}.txt"
-    path.write_text("".join(f"{position.line}\n" for position in positions), encoding="utf-8")
+    # LF on every platform, so that the sha256 of the split does not depend on the system.
+    text = "".join(f"{position.line}\n" for position in positions)
+    path.write_text(text, encoding="utf-8", newline="\n")
     return {
         "file": path.name,
         "lines": len(positions),

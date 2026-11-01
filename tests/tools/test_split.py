@@ -100,6 +100,12 @@ def test_two_runs_write_the_same_files(tmp_path: Path) -> None:
     assert split_dataset(raw, tmp_path / "other", seed=1)["fingerprint"] != first["fingerprint"]
 
 
+def test_split_files_use_lf_on_every_platform(tmp_path: Path) -> None:
+    split_dataset(make_raw(tmp_path), tmp_path / "split")
+    for name in ("train.txt", "val.txt", "test.txt", MANIFEST):
+        assert b"\r" not in (tmp_path / "split" / name).read_bytes()
+
+
 def test_manifest_is_written_and_previous_split_replaced(tmp_path: Path) -> None:
     raw = make_raw(tmp_path)
     destination = tmp_path / "splits"
