@@ -1,0 +1,11 @@
+# E01: the reference MLP on the whole train split, 3 seeds, scored on val and on test (milestone).
+
+[experiment]
+id = "e01_baseline"
+base = "configs/reference.conf"
+seeds = [1, 2, 3]
+eval_test = true
+train_fraction = 1.0
+max_epochs = 0
+
+[variants.reference]

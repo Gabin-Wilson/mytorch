@@ -226,3 +226,14 @@
 - `tools/bench/report.py` : `load_runs`, tableaux markdown prêts à coller (par variante : exactitude et F1 macro en validation, F1 des deux mats, écart train - val à la meilleure époque, époques, secondes par époque, paramètres ; exactitude par tranche ; scores de test s'ils existent), moyenne ± écart type sur les graines
 - `tools/bench/plot.py` : courbes de perte et d'exactitude de tous les runs sur un même graphe (train en trait plein, val en tirets, une couleur par variante), matrice de confusion du meilleur run en validation, barres par variante avec écart type ; figures `docs/figures/<préfixe>_{curves,confusion,bars}.png`
 - `README.md` : commandes de rapport et de figures (même écart que 1.01)
+
+### 4.08 · L.BA
+
+- `configs/reference.conf` : MLP 769 -> 512 relu -> dropout 0,2 -> 256 relu -> 5, réglages d'entraînement de la base
+- `experiments/e01_baseline.toml` : référence, 3 graines, évaluée sur val et test
+- `runs/e01_baseline/` : 3 runs (13 à 14 époques, arrêt anticipé)
+- `my_torch_network.nn` : run de la graine 3 (85,93 % en validation, 85,53 % en test, 2,1 Mo) ; sortie de l'exemple `full` du sujet sur ses 5 plateaux, `make check-dump` vert avec prédiction
+- `docs/figures/e01_curves.png`, `docs/figures/e01_confusion.png`, `docs/figures/e01_bars.png` : courbes, confusion du run livré, scores
+- `docs/results.md` : E01 (85,88 ± 0,08 % en validation, 85,58 ± 0,05 % en test)
+- `docs/decisions.md` : D17
+- `README.md` : provenance du réseau livré et commande pour le refaire

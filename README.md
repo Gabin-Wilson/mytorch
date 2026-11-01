@@ -11,7 +11,7 @@ Projet Epitech "A Clash of Kings" en deux parties :
 ./my_torch_generator config_file_1 nb_1 [config_file_2 nb_2...]
 ```
 
-Le réseau pré-entraîné livré est `my_torch_network.nn`. Sans `--predict` ni `--train`, l'analyzer prédit. Toute erreur écrit un message sur la sortie d'erreur et sort avec le code 84.
+Le réseau pré-entraîné livré est `my_torch_network.nn` : le meilleur run de l'expérience E01 (`configs/reference.conf`, 85,9 % d'exactitude en validation et 85,6 % en test sur les 5 libellés complets, voir `docs/results.md`). Pour le refaire : `make data`, puis `python3 -m tools.bench.run experiments/e01_baseline.toml --workers 3`, puis copier `runs/e01_baseline/reference_s3/model.nn`. Sans `--predict` ni `--train`, l'analyzer prédit. Toute erreur écrit un message sur la sortie d'erreur et sort avec le code 84.
 
 ## Commandes
 
