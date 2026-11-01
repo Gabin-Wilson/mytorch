@@ -124,10 +124,18 @@ def test_main_missing_file(capsys: pytest.CaptureFixture[str], files: tuple[Path
     ids=["predict", "train", "no-mode", "train-save"],
 )
 def test_main_valid_modes_succeed(
-    argv: list[str], files: tuple[Path, Path], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    argv: list[str],
+    files: tuple[Path, Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
+    called: list[str] = []
+    monkeypatch.setattr(main_module, "train", lambda command: called.append(command.mode))
+    monkeypatch.setattr(main_module, "predict", lambda command: called.append(command.mode))
     argv = [str(tmp_path / "out.nn") if arg == "SAVE" else arg for arg in argv]
     assert main([*argv, *map(str, files)]) == EXIT_SUCCESS
+    assert called == ["train" if "--train" in argv else "predict"]
     assert capsys.readouterr().out == ""
 
 

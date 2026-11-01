@@ -179,3 +179,11 @@
 - `my_torch/defaults.py` : valeurs par défaut de l'arrêt anticipé
 - `tests/my_torch/test_trainer.py` : jeu jouet appris (97 % en validation), XOR, même graine même historique, arrêt anticipé sur des libellés aléatoires avec restauration des meilleurs poids, métrique à maximiser, sans validation, calendrier appliqué, poids "balanced" transmis à la perte
 - Source : Prechelt, "Early Stopping, but when?" (1998) ; King et Zeng (2001) pour la pondération inverse des effectifs
+
+### 4.03 · L.BA
+
+- `analyzer/training.py` : `load_network` (erreur de fichier rapportée avec LOADFILE), `check_compatible` (taille de l'encodeur = entrée du réseau, nombre de classes du schéma = sortie du réseau), `split_entries` (stratifié par libellé, ordre du fichier conservé), `train_network`, `progress` (une ligne par époque sur stdout)
+- `analyzer/main.py` : `--train` branché (lecture, découpage `val_ratio` avec la graine de la config, préparation, entraînement, sauvegarde dans SAVEFILE ou LOADFILE avec graine conservée et nombre d'époques cumulé)
+- `tests/analyzer/test_training.py` : découpage stratifié et reproductible, réseaux incompatibles refusés, `--train` sur 5 000 lignes du dataset (perte de validation en baisse, LOADFILE intact avec `--save`), sans `--save`, erreurs en 84
+- `tests/e2e/test_analyzer_cli.py` : vrai réseau en fixture, entraînement qui sauve un réseau chargeable, réseau incompatible ou fichier qui n'est pas un réseau en 84
+- `tests/analyzer/test_cli.py` : le test des modes valides vérifie l'aiguillage avec `train` et `predict` remplacés (écart : fichier hors de la tâche, ses fonctions vides n'existent plus)
