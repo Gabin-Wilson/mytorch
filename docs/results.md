@@ -16,6 +16,7 @@ Chaque changement qui touche aux données, à l'encodage ou à l'entraînement e
 | Id | Sujet | Décision |
 | --- | --- | --- |
 | R00 | Dataset fourni | D03, D08 |
+| B01 | Entraînements en parallèle | aucun changement (bonus calcul parallèle mesuré) |
 
 Préfixes : R (données), E (expériences), B (performance de calcul), H (recherche d'hyperparamètres), F (réseau final).
 
@@ -79,3 +80,24 @@ Le dataset est propre et cohérent avec les règles. La difficulté ne viendra p
 Le nombre de pièces dépend de la classe en dehors de la tranche 10 à 19, où les trois états ont la même distribution. Avec 2 à 9 pièces, le nombre de mats est à peu près constant, alors que les Nothing et les Check augmentent avec le nombre de pièces. Au-delà de 20 pièces, les mats et les échecs se raréfient plus vite que les Nothing. Un réseau peut s'appuyer sur ce biais au lieu des règles : c'est pourquoi les résultats sont aussi donnés par tranche.
 
 ![Nombre de pièces par état](figures/dataset_pieces.png)
+
+## B01 · Entraînements en parallèle
+
+- Question : lancer plusieurs entraînements à la fois, un fil de calcul BLAS par processus, va-t-il plus vite que les lancer l'un après l'autre avec tous les fils, et les résultats restent-ils les mêmes ?
+- Méthode : `python3 -m tools.bench.parallel experiments/b01_parallel.toml --workers 1 2 3 6`. Les mêmes 6 runs (`configs/baseline.conf`, graines 1 à 6, un quart du train, 3 époques) sont relancés avec 1, 2, 3 et 6 workers. Avec 1 worker, les runs se suivent dans le processus courant et numpy utilise tous ses fils ; au-delà, chaque worker est un processus neuf limité à un fil. Poste : Ryzen 5 7600X, 6 coeurs et 12 fils.
+- Run : `runs/b01_parallel/timing.json`, et les 6 runs dans `runs/b01_parallel/baseline_s*/`
+- Figure : `docs/figures/b01_speedup.png`
+
+| Workers | Temps total (s) | Accélération |
+| ---: | ---: | ---: |
+| 1 | 82,3 | 1,00 |
+| 2 | 38,0 | 2,17 |
+| 3 | 28,4 | 2,90 |
+| 6 | 18,5 | 4,44 |
+
+Résultats identiques dans les 4 cas : mêmes métriques et mêmes historiques, au temps près.
+
+![Temps et accélération selon le nombre de workers](figures/b01_speedup.png)
+
+- Lecture : avec des matrices de cette taille (lots de 256, couche de 256), un fil par processus est bien plus efficace que plusieurs fils sur un seul entraînement : 2 workers vont déjà plus de 2 fois plus vite. Le gain continue jusqu'à 6 workers, un par coeur physique. Les résultats ne dépendent pas du nombre de workers, donc les expériences peuvent tourner en parallèle sans changer les chiffres.
+- Décision : aucun changement de réseau ; les expériences se lancent avec `--workers` jusqu'au nombre de coeurs.

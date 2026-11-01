@@ -193,11 +193,18 @@ def test_invalid_variant_names_the_variant(workspace: Path) -> None:
 def test_main_prints_one_line_per_run(
     workspace: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(run, "run_experiment", lambda path: launch(workspace))
-    assert run.main([str(workspace / "e99.toml")]) == 0
+    workers: list[int] = []
+
+    def fake(path: Path, count: int) -> list[run.RunResult]:
+        workers.append(count)
+        return launch(workspace)
+
+    monkeypatch.setattr(run, "run_experiment", fake)
+    assert run.main([str(workspace / "e99.toml"), "--workers", "3"]) == 0
     lines = capsys.readouterr().out.splitlines()
     assert len(lines) == 4
     assert lines[0].startswith("e99_test reference s1: val accuracy ")
+    assert workers == [3]
 
 
 def test_main_reports_errors(workspace: Path, capsys: pytest.CaptureFixture[str]) -> None:

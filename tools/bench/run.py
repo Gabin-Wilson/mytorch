@@ -187,8 +187,10 @@ def run_experiment(
     runs_dir: Path = RUNS_DIR,
     cache_dir: Path = CACHE_DIR,
 ) -> list[RunResult]:
-    jobs = plan_jobs(load_experiment(path), splits_dir, runs_dir, cache_dir)
-    return [run_job(job) for job in jobs]
+    # Imported here because tools.bench.parallel builds on this module.
+    from tools.bench.parallel import run_many
+
+    return run_many(plan_jobs(load_experiment(path), splits_dir, runs_dir, cache_dir), workers)
 
 
 def subset(data: tuple[np.ndarray, np.ndarray], fraction: float) -> tuple[np.ndarray, np.ndarray]:
@@ -216,11 +218,14 @@ def summary(result: RunResult) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run every variant and seed of an experiment.")
     parser.add_argument("experiment", type=Path)
+    parser.add_argument(
+        "--workers", type=int, default=1, help="runs in parallel, 1 BLAS thread each"
+    )
     args = parser.parse_args(argv)
     try:
-        for result in run_experiment(args.experiment):
+        for result in run_experiment(args.experiment, args.workers):
             print(summary(result), flush=True)
-    except (ExperimentError, AnalyzerError, ConfigError, OSError) as error:
+    except (ExperimentError, AnalyzerError, ConfigError, ValueError, OSError) as error:
         print(f"error: {error}", file=sys.stderr)
         return EXIT_ERROR
     return 0

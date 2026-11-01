@@ -209,3 +209,14 @@
 - `tests/tools/test_run.py` : expérience à 2 variantes et 2 graines sur un petit split, fichiers et contenu des runs, `train_fraction` et `max_epochs`, reproductibilité, passage par le cache et `train_network`, expériences invalides
 - `README.md` : commande du lanceur (même écart que 1.01)
 - Écart au contrat 4.16 : `run_experiment` accepte aussi `splits_dir`, `runs_dir` et `cache_dir` (valeurs par défaut du dépôt), pour les tests
+
+### 4.06 · L.BA
+
+- `tools/bench/parallel.py` : `run_many` (1 worker : dans le processus courant ; sinon pool de processus neufs, lancés en spawn avec les variables de fils BLAS à 1, un run par processus), `pool_map`, `single_thread_blas` (environnement restauré après), `benchmark` et `main` (mesure pour plusieurs nombres de workers, `timing.json`, figure)
+- `tools/bench/run.py` : option `--workers`, `run_experiment` passe par `run_many`
+- `tests/tools/test_parallel.py` : un seul fil BLAS dans les workers, environnement restauré, mêmes métriques et mêmes poids en 1 ou 3 workers, mesure écrite
+- `tests/tools/test_run.py` : `main` vérifié avec `--workers`
+- `experiments/b01_parallel.toml`, `runs/b01_parallel/` : 6 runs courts mesurés avec 1, 2, 3 et 6 workers (fichiers en plus, validés avant)
+- `docs/figures/b01_speedup.png` : temps et accélération
+- `docs/results.md` : B01 (82,3 s en séquentiel, 18,5 s avec 6 workers, accélération 4,44, résultats identiques)
+- `README.md` : commandes `--workers` et mesure B01 (même écart que 1.01)
