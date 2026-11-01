@@ -220,3 +220,9 @@
 - `docs/figures/b01_speedup.png` : temps et accélération
 - `docs/results.md` : B01 (82,3 s en séquentiel, 18,5 s avec 6 workers, accélération 4,44, résultats identiques)
 - `README.md` : commandes `--workers` et mesure B01 (même écart que 1.01)
+
+### 4.07 · L.BA
+
+- `tools/bench/report.py` : `load_runs`, tableaux markdown prêts à coller (par variante : exactitude et F1 macro en validation, F1 des deux mats, écart train - val à la meilleure époque, époques, secondes par époque, paramètres ; exactitude par tranche ; scores de test s'ils existent), moyenne ± écart type sur les graines
+- `tools/bench/plot.py` : courbes de perte et d'exactitude de tous les runs sur un même graphe (train en trait plein, val en tirets, une couleur par variante), matrice de confusion du meilleur run en validation, barres par variante avec écart type ; figures `docs/figures/<préfixe>_{curves,confusion,bars}.png`
+- `README.md` : commandes de rapport et de figures (même écart que 1.01)

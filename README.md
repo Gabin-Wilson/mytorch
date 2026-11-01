@@ -30,6 +30,8 @@ Les commandes sont listées ici au fur et à mesure qu'elles existent.
 | `make data` | extrait `datasets/dataset.tar.xz` dans `data/raw/` (sha256 des 9 fichiers vérifiés), puis écrit le split figé dédoublonné dans `data/splits/` (`train.txt`, `val.txt`, `test.txt`, `manifest.json`) |
 | `python3 -m tools.data.analyze` | recalcule l'analyse du dataset (R00) après `make data` : `runs/r00_dataset/analysis.json` et `docs/figures/dataset_*.png` (dans le venv) |
 | `python3 -m tools.bench.run experiments/<id>.toml [--workers N]` | lance chaque variante et chaque graine d'une expérience sur le split figé, N runs à la fois (un fil BLAS chacun) ; écrit `runs/<id>/<variante>_s<graine>/` (`config.json`, `history.json`, `metrics.json`, `model.nn` non versionné) |
+| `python3 -m tools.bench.report runs/<id>` | tableaux markdown de l'expérience (moyenne ± écart type sur les graines), à coller dans `docs/results.md` |
+| `python3 -m tools.bench.plot runs/<id>` | courbes d'apprentissage de tous les runs, matrice de confusion du meilleur run et barres par variante dans `docs/figures/<préfixe>_*.png` |
 | `python3 -m tools.bench.parallel experiments/b01_parallel.toml --workers 1 2 3 6` | chronomètre une expérience pour chaque nombre de workers (B01) : `runs/<id>/timing.json` et `docs/figures/<préfixe>_speedup.png` |
 | `make check-dump` | rejoue le rendu dans l'image `epitechcontent/epitest-docker` : versions (Python 3.14, numpy 2.3.5), `make re`, `clean`, `fclean`, `--help`, erreurs en 84 et, dès que `my_torch_network.nn` existe, une prédiction |
 | `./my_torch_analyzer --help` | affiche l'usage de l'analyzer |
