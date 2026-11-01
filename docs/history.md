@@ -117,3 +117,12 @@
 - `tests/my_torch/test_activations.py` : valeurs connues, gradient numérique de chaque activation, float32 et valeurs extrêmes
 - `tests/my_torch/test_initializers.py` : variance conforme à la formule à 3 % près sur 150 000 poids, bornes des lois uniformes
 - Source : Glorot et Bengio (2010), He et al. (2015), LeCun et al. (1998, "Efficient BackProp")
+
+### 3.02 · L.BA
+
+- `my_torch/losses.py` : registre `LOSSES`, `softmax_cross_entropy` (softmax fusionné, soustraction du max, poids de classe en moyenne pondérée, lissage des libellés), `mse` (cibles ou indices de classe), `softmax`, `make_loss`
+- `my_torch/network.py` : `Network` (contrat 4.5 sauf `predict_mc`, prévu en 3.04), `build_network`, `expand_layers` (`activation` d'une couche développée en couche à part, initialiseur choisi selon l'activation suivante et écrit dans la spec) ; `set_weights` copie en place et refuse tout nom ou forme qui ne correspond pas ; erreurs de spec avec l'index de la couche
+- `my_torch/defaults.py` : taille de lot de prédiction
+- `tests/my_torch/test_losses.py` : valeurs à la main, logits de ±1000, moyenne pondérée, lissage, gradient numérique
+- `tests/my_torch/test_network.py` : développement des couches, noms des paramètres, gradient numérique du réseau complet, prédiction par lots, copies de `get_weights`, aller-retour de la spec, specs invalides
+- Source : Goodfellow, Bengio et Courville, "Deep Learning" (2016), section 6.2.2.3 (softmax stable)

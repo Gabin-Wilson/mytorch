@@ -1,6 +1,7 @@
 import numpy as np
 
 DTYPE = np.float32
+PREDICT_BATCH_SIZE = 4096
 
 DENSE_INIT = "xavier_uniform"
 BIAS_INIT = "zeros"
