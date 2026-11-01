@@ -103,3 +103,17 @@
 
 - `tools/data/cache.py` : `training_data` et `eval_data` mémorisés dans `data/cache/<clé>.npz` ; clé = sha256 du fichier de split, métadonnées utiles (avec leurs valeurs par défaut), graine pour l'entraînement et empreinte du code du paquet `analyzer` (écart : l'empreinte du code n'est pas dans le plan) ; matrices binaires stockées en uint8 compressé (14 Mo et 0,9 s au lieu de 9 s pour le train), écriture atomique
 - `tests/tools/test_cache.py` : relecture du cache, changement de clé par option, split, graine ou code, valeurs non binaires conservées
+
+### 3.01 · L.BA
+
+- `my_torch/layers/__init__.py` : découverte des couches
+- `my_torch/layers/base.py` : `Layer`, `Activation` (couche sans paramètre), registre `LAYERS`, `spec` et `from_spec` génériques
+- `my_torch/layers/dense.py` : `dense` (`units`, `init`, `bias_init`), gradients écrits en place dans des tampons fixes
+- `my_torch/layers/activations.py` : `identity`, `relu`, `leaky_relu(alpha)`, `elu(alpha)`, `tanh`, `sigmoid` (écrite avec tanh pour ne pas déborder)
+- `my_torch/initializers.py` : registre `INITIALIZERS`, `zeros`, `normal(std)`, `uniform(limit)`, Xavier, He et LeCun (uniforme et normale) ; un initialiseur se donne par son nom ou par une table avec ses paramètres
+- `my_torch/defaults.py` : dtype float32, initialiseur par défaut selon l'activation suivante, valeurs par défaut des paramètres
+- `tests/my_torch/gradcheck.py` : gradient par différences finies centrées en float64, erreur relative en norme
+- `tests/my_torch/test_dense.py` : forme, valeurs, gradient numérique, tampons en place, aller-retour de `spec`
+- `tests/my_torch/test_activations.py` : valeurs connues, gradient numérique de chaque activation, float32 et valeurs extrêmes
+- `tests/my_torch/test_initializers.py` : variance conforme à la formule à 3 % près sur 150 000 poids, bornes des lois uniformes
+- Source : Glorot et Bengio (2010), He et al. (2015), LeCun et al. (1998, "Efficient BackProp")
