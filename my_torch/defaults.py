@@ -2,6 +2,8 @@ import numpy as np
 
 DTYPE = np.float32
 PREDICT_BATCH_SIZE = 4096
+# Smallest probability used by the log loss, so that a confident mistake costs a finite amount.
+PROBA_FLOOR = 1e-12
 
 DENSE_INIT = "xavier_uniform"
 BIAS_INIT = "zeros"

@@ -165,3 +165,9 @@
 - `tests/my_torch/test_config.py` : config valide, défauts, chemins de clé dans les erreurs, `merge`
 - `tests/e2e/test_generator.py` : aide, 3 réseaux aux poids différents, même graine même fichier, erreurs en 84 sans fichier écrit
 - `README.md` : commandes du générateur (même écart que 1.01)
+
+### 4.01 · L.BA
+
+- `my_torch/metrics.py` : `accuracy`, `confusion_matrix` (lignes = classes vraies), `classification_report` (précision, rappel, F1 et support par classe, F1 macro et pondéré), `log_loss`, `Report` et `ClassStats` gelés ; une division par zéro vaut 0, et le F1 macro ne compte que les classes présentes dans les libellés ou les prédictions
+- `my_torch/defaults.py` : plancher de probabilité de `log_loss`
+- `tests/my_torch/test_metrics.py` : cas construits calculés à la main, classe absente, classe prédite mais absente des libellés, entrées invalides
