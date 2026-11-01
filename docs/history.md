@@ -200,3 +200,12 @@
 
 - `tools/data/split.py` : fichiers du split et manifeste écrits en LF sur toutes les plateformes ; sous Windows ils sortaient en CRLF et l'empreinte valait `aaa41dcf...` au lieu de `c62f11ab...` pour un contenu identique
 - `tests/tools/test_split.py` : aucun retour chariot dans les fichiers écrits
+
+### 4.05 · L.BA
+
+- `tools/bench/__init__.py` : paquet vide
+- `tools/bench/run.py` : `load_experiment` (section `experiment` et variantes vérifiées), `plan_jobs` (config de base fusionnée avec la variante, graine du run, plafond `max_epochs`, config validée avant tout calcul), `run_job` (données par le cache de 2.06, sous-ensemble stratifié à graine fixe si `train_fraction` < 1, `train_network` comme l'analyzer, évaluation sur val et sur test si `eval_test`), `run_experiment`, `main` ; chaque run écrit `config.json`, `history.json`, `metrics.json` (rapport global et par tranche, empreinte du split, paramètres, temps) et `model.nn`
+- `tools/bench/evaluate.py` : `evaluate`, `evaluate_loaded`, `EvalResult` ; prédiction par `predict_labels` puis comparaison sur les 5 libellés complets, globalement et par tranche de pièces
+- `tests/tools/test_run.py` : expérience à 2 variantes et 2 graines sur un petit split, fichiers et contenu des runs, `train_fraction` et `max_epochs`, reproductibilité, passage par le cache et `train_network`, expériences invalides
+- `README.md` : commande du lanceur (même écart que 1.01)
+- Écart au contrat 4.16 : `run_experiment` accepte aussi `splits_dir`, `runs_dir` et `cache_dir` (valeurs par défaut du dépôt), pour les tests
