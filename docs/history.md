@@ -145,3 +145,11 @@
 - `my_torch/network.py` : `predict_mc` (moyenne et écart type des probabilités sur N passes), protocole `Stochastic` pour trouver les couches qui acceptent un générateur MC sans modifier `Layer`
 - `tests/my_torch/test_dropout.py` : espérance conservée sur 800 000 valeurs, inactif en inférence, masque réutilisé au backward, `predict_mc` reproductible à graine fixe et égal à la moyenne des passes, inférence intacte après MC
 - Source : Srivastava et al. (2014), dropout ; Gal et Ghahramani (2016), MC dropout
+
+### 3.05 · L.BA
+
+- `my_torch/serialization.py` : format `.nn` v1 (`MYTORCH-NN 1`, en-tête JSON sur une ligne, poids float32 little-endian), `save` atomique (fichier temporaire puis rename), `load`, `LoadedNetwork`, `NetworkFileError` ; au chargement le réseau est reconstruit avec la graine de l'en-tête (ou celle de l'entraînement si elle est absente), donc les masques de dropout restent reproductibles
+- `my_torch/trainer.py` : `TrainConfig` seul (écart : le fichier est prévu en 4.02, mais `save` et `load` en ont besoin dès maintenant), `from_dict` avec valeurs par défaut de `val_ratio`, `loss`, `schedule` et `early_stopping`, et erreurs qui nomment la clé fautive
+- `my_torch/defaults.py` : valeurs par défaut des entrées d'entraînement facultatives
+- `tests/my_torch/test_serialization.py` : aller-retour bit à bit et prédictions identiques, en-tête lisible sur deux lignes, écriture atomique, 15 fichiers corrompus rejetés (magie, version, JSON, poids tronqués, tenseur absent, forme, offset, clé absente, graine, config, réseau...), validation de `TrainConfig`
+- Écart au contrat 4.9 : `save(path, network, training, *, seed=None, trained=None)` et `LoadedNetwork` gagne `seed` et `trained`, pour remplir les champs de l'en-tête que la signature ne fournissait pas

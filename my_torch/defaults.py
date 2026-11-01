@@ -25,6 +25,12 @@ ADAM_BETA1 = 0.9
 ADAM_BETA2 = 0.999
 ADAM_EPS = 1e-8
 
+# Training entries that a config may leave out. An empty early stopping table disables it.
+VAL_RATIO = 0.1
+LOSS = {"type": "softmax_cross_entropy"}
+SCHEDULE = {"type": "constant"}
+EARLY_STOPPING: dict[str, object] = {}
+
 STEP_EVERY = 10
 STEP_FACTOR = 0.5
 PLATEAU_FACTOR = 0.5
