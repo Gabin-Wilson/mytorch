@@ -138,3 +138,10 @@
 - `tests/my_torch/test_optimizers.py` : XOR résolu avec sgd, momentum, nesterov, adam et adamw ; deux étapes d'adam et de momentum vérifiées à la main ; décroissance couplée et découplée
 - `tests/my_torch/test_schedules.py` : valeurs de chaque calendrier, plateau avec patience et plancher
 - Source : Adam, Kingma et Ba (2015), algorithme 1 ; AdamW, Loshchilov et Hutter (2019) ; Nesterov selon Sutskever et al. (2013) ; SGDR, Loshchilov et Hutter (2017) pour cosine
+
+### 3.04 · L.BA
+
+- `my_torch/layers/dropout.py` : `dropout(rate)` inversé, masque tiré d'un générateur dérivé de celui du build, actif en entraînement ou en mode MC
+- `my_torch/network.py` : `predict_mc` (moyenne et écart type des probabilités sur N passes), protocole `Stochastic` pour trouver les couches qui acceptent un générateur MC sans modifier `Layer`
+- `tests/my_torch/test_dropout.py` : espérance conservée sur 800 000 valeurs, inactif en inférence, masque réutilisé au backward, `predict_mc` reproductible à graine fixe et égal à la moyenne des passes, inférence intacte après MC
+- Source : Srivastava et al. (2014), dropout ; Gal et Ghahramani (2016), MC dropout

@@ -1,6 +1,6 @@
 from collections.abc import Iterator, Mapping, Sequence
 from copy import deepcopy
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
@@ -8,6 +8,11 @@ from my_torch.defaults import ACTIVATION_INITS, DENSE_INIT, DTYPE, PREDICT_BATCH
 from my_torch.layers import LAYERS, Layer
 from my_torch.losses import softmax
 from my_torch.registry import UnknownComponentError
+
+
+@runtime_checkable
+class Stochastic(Protocol):
+    def set_mc(self, rng: np.random.Generator | None) -> None: ...
 
 
 class Network:
@@ -39,6 +44,28 @@ class Network:
 
     def predict(self, x: np.ndarray, batch_size: int = PREDICT_BATCH_SIZE) -> np.ndarray:
         return np.concatenate([logits.argmax(axis=1) for logits in self._logits(x, batch_size)])
+
+    def predict_mc(
+        self, x: np.ndarray, samples: int, rng: np.random.Generator
+    ) -> tuple[np.ndarray, np.ndarray]:
+        if samples <= 0:
+            raise ValueError(f"samples must be positive, got {samples}")
+        stochastic = [layer for layer in self.layers if isinstance(layer, Stochastic)]
+        total: Any = 0.0
+        squares: Any = 0.0
+        try:
+            for layer in stochastic:
+                layer.set_mc(rng)
+            for _ in range(samples):
+                proba = self.predict_proba(x).astype(np.float64)
+                total = total + proba
+                squares = squares + proba * proba
+        finally:
+            for layer in stochastic:
+                layer.set_mc(None)
+        mean = total / samples
+        std = np.sqrt(np.maximum(squares / samples - mean * mean, 0))
+        return mean.astype(DTYPE), std.astype(DTYPE)
 
     def get_weights(self) -> dict[str, np.ndarray]:
         return {name: value.copy() for name, value, _ in self.parameters()}
