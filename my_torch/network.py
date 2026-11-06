@@ -4,6 +4,8 @@ from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
+from my_torch import backend
+from my_torch.backend import to_host
 from my_torch.defaults import ACTIVATION_INITS, DENSE_INIT, DTYPE, PREDICT_BATCH_SIZE
 from my_torch.layers import LAYERS, Layer
 from my_torch.losses import softmax
@@ -22,8 +24,15 @@ class Network:
         self.layers = list(layers)
         self.input_shape = tuple(input_shape)
         self.metadata: dict[str, Any] = deepcopy(dict(metadata))
+        # The network keeps the backend active when it is built (numpy, or cupy on the GPU when
+        # asked) and moves its weights there; inputs are moved to it, outputs come back as numpy.
+        self.xp = backend.xp()
+        for layer in self.layers:
+            layer.params = {name: self.xp.asarray(value) for name, value in layer.params.items()}
+            layer.grads = {name: self.xp.asarray(value) for name, value in layer.grads.items()}
 
     def forward(self, x: np.ndarray, training: bool = False) -> np.ndarray:
+        x = self.xp.asarray(x)
         for layer in self.layers:
             x = layer.forward(x, training)
         return x
@@ -40,10 +49,10 @@ class Network:
         ]
 
     def predict_proba(self, x: np.ndarray, batch_size: int = PREDICT_BATCH_SIZE) -> np.ndarray:
-        return np.concatenate([softmax(logits) for logits in self._logits(x, batch_size)])
+        return np.concatenate([to_host(softmax(z)) for z in self._logits(x, batch_size)])
 
     def predict(self, x: np.ndarray, batch_size: int = PREDICT_BATCH_SIZE) -> np.ndarray:
-        return np.concatenate([logits.argmax(axis=1) for logits in self._logits(x, batch_size)])
+        return np.concatenate([to_host(z.argmax(axis=1)) for z in self._logits(x, batch_size)])
 
     def predict_mc(
         self, x: np.ndarray, samples: int, rng: np.random.Generator
@@ -68,7 +77,7 @@ class Network:
         return mean.astype(DTYPE), std.astype(DTYPE)
 
     def get_weights(self) -> dict[str, np.ndarray]:
-        return {name: value.copy() for name, value, _ in self.parameters()}
+        return {name: to_host(value).copy() for name, value, _ in self.parameters()}
 
     def set_weights(self, weights: Mapping[str, np.ndarray]) -> None:
         current = {name: value for name, value, _ in self.parameters()}
@@ -81,7 +90,7 @@ class Network:
                 raise ValueError(
                     f"weight {name}: shape {np.shape(weights[name])}, expected {value.shape}"
                 )
-            value[...] = weights[name]
+            value[...] = self.xp.asarray(weights[name])
 
     def spec(self) -> dict[str, Any]:
         shape: int | list[int] = (

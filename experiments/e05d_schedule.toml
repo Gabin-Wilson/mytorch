@@ -1,0 +1,20 @@
+# E05d (5.04, fourth of five): learning rate schedule. Every schedule takes the default settings of
+# the module: step halves the rate every 10 epochs, cosine goes down to 0 over the 40 epochs.
+
+[experiment]
+id = "e05d_schedule"
+base = "configs/reference.conf"
+seeds = [1, 2, 3]
+# Every run trains on the same stratified quarter of the training split (D20).
+train_fraction = 0.25
+
+[variants.constant]
+training.schedule = { type = "constant" }
+
+[variants.step]
+training.schedule = { type = "step" }
+
+[variants.cosine]
+training.schedule = { type = "cosine" }
+
+[variants.plateau]

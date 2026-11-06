@@ -1,0 +1,23 @@
+# E05e (5.04, last of five): stochastic gradient descent (batches of 1) against mini-batches, on 5 %
+# of the training split since a batch of 1 is slow in numpy. Plain SGD in the three first variants,
+# the learning rate grows with the batch; the reference is trained on the same subset.
+
+[experiment]
+id = "e05e_online"
+base = "configs/reference.conf"
+seeds = [1, 2, 3]
+train_fraction = 0.05
+
+[variants.sgd_batch_1]
+training.batch_size = 1
+training.optimizer = { type = "sgd", lr = 0.001 }
+
+[variants.sgd_batch_32]
+training.batch_size = 32
+training.optimizer = { type = "sgd", lr = 0.01 }
+
+[variants.sgd_batch_256]
+training.batch_size = 256
+training.optimizer = { type = "sgd", lr = 0.1 }
+
+[variants.reference]

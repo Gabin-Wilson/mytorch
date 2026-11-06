@@ -33,14 +33,22 @@ class Adam(Optimizer):
             weight -= lr * decay * weight
         elif decay:
             grad = grad + decay * weight
-        first, second = self.slots(name, weight, "m", "v")
+        # Two work buffers avoid a temporary array per operation, in the same order of operations.
+        first, second, step, scale = self.slots(name, weight, "m", "v", "step", "scale")
         first *= self.beta1
-        first += (1 - self.beta1) * grad
+        np.multiply(grad, 1 - self.beta1, out=step)
+        first += step
         second *= self.beta2
-        second += (1 - self.beta2) * grad * grad
-        first_hat = first / (1 - self.beta1**self.steps)
-        second_hat = second / (1 - self.beta2**self.steps)
-        weight -= lr * first_hat / (np.sqrt(second_hat) + self.eps)
+        np.multiply(grad, 1 - self.beta2, out=step)
+        step *= grad
+        second += step
+        np.divide(first, 1 - self.beta1**self.steps, out=step)
+        step *= lr
+        np.divide(second, 1 - self.beta2**self.steps, out=scale)
+        np.sqrt(scale, out=scale)
+        scale += self.eps
+        step /= scale
+        weight -= step
 
 
 @OPTIMIZERS.register("adamw")

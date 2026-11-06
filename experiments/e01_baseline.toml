@@ -2,7 +2,7 @@
 
 [experiment]
 id = "e01_baseline"
-base = "configs/reference.conf"
+base = "configs/e01_reference.conf"
 seeds = [1, 2, 3]
 eval_test = true
 train_fraction = 1.0

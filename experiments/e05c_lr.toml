@@ -1,0 +1,16 @@
+# E05c (5.04, third of five): learning rate of the optimizer kept by E05b, around its usual value.
+
+[experiment]
+id = "e05c_lr"
+base = "configs/reference.conf"
+seeds = [1, 2, 3]
+# Every run trains on the same stratified quarter of the training split (D20).
+train_fraction = 0.25
+
+[variants.lr_3e-4]
+training.optimizer.lr = 0.0003
+
+[variants.lr_1e-3]
+
+[variants.lr_3e-3]
+training.optimizer.lr = 0.003

@@ -69,6 +69,24 @@ def test_adam_steps_checked_by_hand() -> None:
     np.testing.assert_allclose(first, [0.9, -1.9])
 
 
+def test_adam_in_place_matches_the_formula_bit_for_bit() -> None:
+    lr, decay, b1, b2, eps = 0.01, 0.1, 0.9, 0.999, 1e-8
+    rng = np.random.default_rng(0)
+    weight = rng.standard_normal((4, 3)).astype(np.float32)
+    expected = weight.copy()
+    m, v = np.zeros_like(weight), np.zeros_like(weight)
+    adam = make_optimizer({"type": "adam", "lr": lr, "weight_decay": decay})
+    for step in range(1, 6):
+        grad = rng.standard_normal((4, 3)).astype(np.float32)
+        adam.step([("w", weight, grad)], lr)
+        grad = grad + decay * expected
+        m = b1 * m + (1 - b1) * grad
+        v = b2 * v + (1 - b2) * grad * grad
+        expected -= lr * (m / (1 - b1**step)) / (np.sqrt(v / (1 - b2**step)) + eps)
+    np.testing.assert_array_equal(weight, expected)
+    assert weight.dtype == np.float32
+
+
 def test_sgd_momentum_steps_checked_by_hand() -> None:
     sgd = make_optimizer({"type": "sgd", "lr": 0.1, "momentum": 0.5})
     np.testing.assert_allclose(run(sgd, np.array([1.0]), [[1.0], [1.0]]), [1.0 - 0.1 - 0.15])

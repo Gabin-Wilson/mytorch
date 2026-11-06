@@ -1,0 +1,25 @@
+# E05a (5.04, first of five): mini-batch size, learning rate and optimizer unchanged.
+
+[experiment]
+id = "e05a_batch"
+base = "configs/reference.conf"
+seeds = [1, 2, 3]
+# Every run trains on the same stratified quarter of the training split (D20).
+train_fraction = 0.25
+
+[variants.batch_32]
+training.batch_size = 32
+
+[variants.batch_64]
+training.batch_size = 64
+
+[variants.batch_128]
+training.batch_size = 128
+
+[variants.batch_256]
+
+[variants.batch_512]
+training.batch_size = 512
+
+[variants.batch_1024]
+training.batch_size = 1024

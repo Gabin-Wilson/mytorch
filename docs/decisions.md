@@ -96,3 +96,67 @@ Décisions de l'équipe, qui priment sur le reste de la documentation. Une entr�
 - Preuve : E01 (85,9 % en validation, 85,6 % en test sur 3 graines).
 - Conséquence : la référence change dès qu'une expérience de la Partie 5 gagne, et le réseau livré avec elle.
 
+## D18 · Plateau vu du camp qui a le trait, 3 états
+
+- Décision : la référence encode le plateau vu du camp qui a le trait (`canonical768`) et prédit `Nothing`, `Check` ou `Checkmate` (`canonical3`). La couleur du libellé complet est celle du camp qui n'a pas le trait. L'analyzer écrit toujours les 5 libellés complets.
+- Pourquoi : un échec ou un mat ne s'apprend qu'une fois au lieu d'une fois par couleur, avec deux fois plus d'exemples par motif. La couleur décodée est exacte par les règles du jeu (seul le camp qui a le trait peut être en échec).
+- Preuve : E02 (91,36 % contre 85,90 % en validation sur 3 graines, gain dans chaque classe et chaque tranche).
+- Conséquence : `configs/reference.conf` passe en `canonical768` + `canonical3`, ce qui tranche D03. La référence de E01, dont vient le réseau livré, est figée dans `configs/e01_reference.conf` : E01 et E02 partent de ce fichier et se rejouent à l'identique. Le réseau livré suivra à la fin de la Partie 5, avec la référence finale.
+
+## D19 · Activation elu
+
+- Décision : les couches cachées de la référence passent de relu à elu (alpha 1, initialisation He normale par défaut).
+- Pourquoi : elu surapprend moins vite que relu : sa perte de validation continue de baisser bien après le moment où celle de relu remonte. Le gain dépasse 4 écarts types et touche toutes les classes et toutes les tranches.
+- Preuve : E04 (92,39 % contre 91,36 % en validation sur 3 graines).
+- Conséquence : un entraînement de la référence dure environ 31 époques au lieu de 14, plus du double du temps, d'où D20 pour la suite de la Partie 5.
+
+## D20 · Balayages de la Partie 5 sur un quart du train
+
+- Décision : de E05 à E09, chaque variante est entraînée sur le même sous-ensemble stratifié de 25 % du train (`train_fraction = 0.25`), avec 3 graines et la référence relancée au même budget. Exceptions : E05e (lots de 1, sur 5 % du train), E07b (courbe de 10 à 100 %) et E08 (symétrie, sur tout le train). La référence retenue à la fin est entraînée sur tout le train (E09b) : son meilleur run en validation est livré et sert à E10.
+- Pourquoi : avec elu (D19), toute la grille sur le train complet représentait environ 20 h de calcul sur le poste, contre environ 8 h ainsi. Deux variantes entraînées au même budget restent comparables entre elles.
+- Limites : les exactitudes de E05 à E09 ne se comparent pas à celles de E01 à E04, seuls les écarts entre variantes comptent. Un écart mesuré sur un quart des données peut changer avec 4 fois plus de données, surtout pour la capacité (un gros réseau surapprend plus vite) et l'augmentation (plus utile quand les données manquent). E08 tourne donc sur tout le train, et E09b vérifie la référence finale.
+- Garde-fou : sur un quart du train, le réseau surapprend nettement plus (autour de 83 % en validation contre 92 % sur tout le train), ce qui peut favoriser les réglages qui freinent l'apprentissage. E09b compare donc la référence finale, entraînée sur tout le train, à elu de E04 (même budget complet) ; si elle ne fait pas mieux, la meilleure des deux est gardée et livrée.
+- Conséquence : chaque fichier d'expérience concerné porte `train_fraction` et renvoie à D20 en commentaire.
+
+## D21 · Moteur GPU optionnel (CuPy) pour entraîner
+
+- Décision : `my_torch` peut calculer avec CuPy sur un GPU NVIDIA, en option. numpy reste le moteur par défaut, et le seul de l'analyzer, du générateur et du réseau livré. Le moteur se choisit par `my_torch.backend.use`, que seuls les outils d'expérience appellent (`tools.bench.run --backend cupy`, ou `experiment.backend` dans une variante). Seul `my_torch/backend.py` importe `cupy`, et seulement à la demande (vérifié par le test des couches). CuPy s'installe à part avec `requirements-gpu.txt`.
+- Pourquoi : le sujet interdit les bibliothèques de réseaux de neurones, pas les bibliothèques de tableaux. CuPy reprend l'interface de numpy, sans couche, sans dérivation automatique ni optimiseur : tout reste écrit à la main. Le sujet cite d'ailleurs le calcul sur GPU parmi les pistes pour aller plus loin. Sur le poste (RTX 3080), une époque de la référence passe de 10,3 s à 3,0 s.
+- Garanties : un réseau garde le moteur avec lequel il a été construit. Les données restent sur l'hôte et les masques de dropout y sont tirés, donc une graine donne les mêmes tirages avec les deux moteurs. Prédictions, poids et sauvegarde reviennent en numpy, et le format `.nn` ne change pas : un réseau entraîné sur GPU se charge et prédit sans CuPy.
+- Preuve : B02 (mêmes scores et mêmes matrices de confusion sur les 3 graines, 3,4 fois plus rapide par époque).
+- Conséquence : assouplit D01 et D02 pour l'entraînement seulement ; l'image Epitech et `make check-dump` ne changent pas. Pour des lots de 1, le GPU n'apporte rien (chaque pas lance des dizaines de petits calculs) : E05e reste sur CPU.
+
+## D22 · Sur-échantillonnage des classes rares
+
+- Décision : l'entraînement de la référence sur-échantillonne les classes rares (`metadata.resample = "oversample"`) : chaque classe du schéma de sortie reçoit des copies tirées au hasard de ses propres plateaux, avec la graine de l'entraînement, jusqu'à la taille de la plus grande. La validation, le test et la prédiction ne changent pas.
+- Pourquoi : les mats sont la classe la plus rare (24 %) et celle qu'il coûte le plus de manquer. Les recopier les fait voir plus souvent sans changer la taille des pas, alors que des poids de classe grossissent les pas faits sur les exemples rares et rendent l'entraînement instable.
+- Preuve : E06 (83,49 % contre 82,96 % en validation sur un quart du train, F1 des mats + 1,7 et + 1,9 point).
+- Conséquence : une époque compte 25 % de plateaux en plus, donc 25 % de temps en plus. La référence finale le confirme sur tout le train (E09b, garde-fou de D20).
+
+## D23 · L2 sur les poids (sur un quart du train)
+
+- Décision : la référence ajoute une décroissance des poids (L2) de 1e-4 à Adam, biais exclus, et garde dropout et arrêt anticipé.
+- Pourquoi : sur un quart du train, le réseau surapprend ; L2 retient la perte de validation, l'entraînement va jusqu'au bout et l'écart final entre entraînement et validation est le plus petit.
+- Preuve : E07a (84,99 % contre 83,49 % en validation sur un quart du train).
+- Conséquence : annulée par D24 après la vérification sur tout le train (E07c).
+
+## D24 · Retour à elu seul, fin des balayages sur un quart du train
+
+- Décision : la référence revient à elu sans sur-échantillonnage ni L2, la configuration de E04, ce qui annule D22 et D23. E08 et E09 tournent sur tout le train, sur GPU (D21). E09b n'a plus lieu d'être : le meilleur run en validation de la variante retenue dans E09 est livré, et ses runs servent à E10. Cela révise D20.
+- Pourquoi : sur tout le train, L2 freine l'apprentissage (2 points de moins en validation, le réseau sous-apprend) et le sur-échantillonnage n'apporte rien. Les gains de E06 et E07a venaient du régime à un quart du train, où le réseau surapprend nettement. Le GPU rend le train complet abordable : un run de la référence prend environ 9 min au lieu de 23 sur CPU.
+- Preuve : E07c (en validation sur tout le train : elu 92,39 %, avec sur-échantillonnage 92,15 %, avec L2 90,39 %, les deux 90,63 %).
+- Conséquence : les décisions sans changement de E03 et E05 restent valables, puisqu'elles gardent la configuration de départ, mais elles ont été prises sur un quart du train pour E05 ; la recherche d'hyperparamètres de la Partie 6 pourra les revoir sur tout le train. Le garde-fou de D20 a joué son rôle.
+
+## D25 · Augmentation par miroir
+
+- Décision : l'entraînement de la référence ajoute chaque plateau du train avec les colonnes a et h échangées (`metadata.augment = ["mirror"]`). La validation, le test et la prédiction ne changent pas.
+- Pourquoi : l'état d'échec ne dépend pas de la colonne, et le réseau manque de données (E07b). Chaque plateau en miroir est une position nouvelle au libellé exact, vérifié par python-chess sur tout le dataset.
+- Preuve : E08 (95,13 % contre 92,39 % en validation sur tout le train, 3 graines).
+- Conséquence : une époque prend deux fois plus de temps. Le réseau atteint le plafond de 40 époques avant que sa perte de validation ne remonte : plus d'époques est une piste pour la Partie 6.
+
+## D26 · Bornes de la recherche d'hyperparamètres
+
+- Décision : la recherche de la Partie 6 explore 2 à 4 couches cachées de 256 à 1024 neurones, elu, un dropout de 0 à 0,3, un taux d'Adam de 0,0005 à 0,003, des lots de 128 à 512, une décroissance des poids de 0 à 1e-5, et jusqu'à 80 époques, avec le miroir, sur tout le train.
+- Pourquoi : une seule couche cachée perd 6 points et plus de 1,2 million de paramètres n'apporte rien de mesurable (E09) ; les taux de 0,001 à 0,003 sont au même niveau (E05c) ; les lots de 128 à 512 aussi (E05a) ; une décroissance de 1e-4 freine l'apprentissage sur tout le train (E07c) ; la référence atteint le plafond de 40 époques avec le miroir (E08, E09).
+- Preuve : E05a, E05c, E07c, E08, E09.
+- Conséquence : `experiments/hpo_space.toml` (6.01) reprend ces bornes.

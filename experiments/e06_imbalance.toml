@@ -1,0 +1,17 @@
+# E06 (5.05): class imbalance. Weights of the loss inversely proportional to the class counts, or
+# random copies of the rarer classes until each class is as large as the largest one.
+
+[experiment]
+id = "e06_imbalance"
+base = "configs/reference.conf"
+seeds = [1, 2, 3]
+# Every run trains on the same stratified quarter of the training split (D20).
+train_fraction = 0.25
+
+[variants.none]
+
+[variants.balanced]
+training.loss.class_weights = "balanced"
+
+[variants.oversample]
+metadata.resample = "oversample"

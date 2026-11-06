@@ -9,7 +9,7 @@ import pytest
 
 from tools.bench import run
 from tools.bench.evaluate import FULL_LABELS, evaluate
-from tools.bench.run import ExperimentError, load_experiment, run_experiment, subset
+from tools.bench.run import SETTINGS, ExperimentError, load_experiment, run_experiment, subset
 
 ROOT = Path(__file__).resolve().parents[2]
 SPLIT_SIZES = {"train": 900, "val": 200, "test": 200}
@@ -152,6 +152,56 @@ def test_training_goes_through_the_cache_and_the_analyzer_path(
     assert any((workspace / "cache").glob("*.npz"))
 
 
+def test_a_variant_overrides_the_train_fraction_and_the_epochs(workspace: Path) -> None:
+    path = workspace / "e99.toml"
+    path.write_text(
+        path.read_text()
+        + "\n[variants.small]\nexperiment.train_fraction = 0.25\nexperiment.max_epochs = 1\n"
+    )
+    jobs = run.plan_jobs(
+        load_experiment(path), workspace / "splits", workspace / "runs", workspace / "cache"
+    )
+    small = [job for job in jobs if job.variant == "small"]
+    assert [job.train_fraction for job in small] == [0.25, 0.25]
+    assert [job.config["training"]["epochs"] for job in small] == [1, 1]
+    assert all(SETTINGS not in job.config for job in small)
+    others = [job for job in jobs if job.variant != "small"]
+    assert {(job.train_fraction, job.config["training"]["epochs"]) for job in others} == {(0.5, 2)}
+    result = run.run_job(small[0])
+    assert result.metrics["train_size"] == pytest.approx(SPLIT_SIZES["train"] / 4, abs=3)
+    assert result.metrics["epochs"] == 1
+
+
+@pytest.mark.parametrize(
+    ("settings", "message"),
+    [
+        ("experiment.train_fraction = 1.5", r"invalid variants\.bad\.experiment\.train_fraction"),
+        ("experiment.max_epochs = true", r"invalid variants\.bad\.experiment\.max_epochs"),
+        ('experiment.backend = "torch"', r"invalid variants\.bad\.experiment\.backend"),
+        ("experiment.seeds = [3]", r"unknown entry variants\.bad\.experiment\.seeds"),
+        ('experiment = "small"', r"invalid variants\.bad\.experiment"),
+    ],
+)
+def test_invalid_variant_settings(settings: str, message: str, workspace: Path) -> None:
+    path = workspace / "e99.toml"
+    path.write_text(path.read_text() + f"\n[variants.bad]\n{settings}\n")
+    with pytest.raises(ExperimentError, match=message):
+        load_experiment(path)
+
+
+def test_the_backend_comes_from_the_command_line_or_the_variant(workspace: Path) -> None:
+    path = workspace / "e99.toml"
+    path.write_text(path.read_text() + '\n[variants.gpu]\nexperiment.backend = "cupy"\n')
+    experiment = load_experiment(path)
+    places = (workspace / "splits", workspace / "runs", workspace / "cache")
+    default = {(job.variant, job.backend) for job in run.plan_jobs(experiment, *places)}
+    assert default == {("reference", "numpy"), ("wide", "numpy"), ("gpu", "cupy")}
+    chosen = {(job.variant, job.backend) for job in run.plan_jobs(experiment, *places, "cupy")}
+    assert chosen == {("reference", "cupy"), ("wide", "cupy"), ("gpu", "cupy")}
+    numpy_job = next(job for job in run.plan_jobs(experiment, *places) if job.backend == "numpy")
+    assert run.run_job(numpy_job).metrics["backend"] == "numpy"
+
+
 def test_subset_is_stratified_and_fixed() -> None:
     labels = np.array([0] * 80 + [1] * 20)
     features = np.arange(100)[:, None]
@@ -193,18 +243,18 @@ def test_invalid_variant_names_the_variant(workspace: Path) -> None:
 def test_main_prints_one_line_per_run(
     workspace: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    workers: list[int] = []
+    calls: list[tuple[int, str]] = []
 
-    def fake(path: Path, count: int) -> list[run.RunResult]:
-        workers.append(count)
+    def fake(path: Path, count: int, backend_name: str) -> list[run.RunResult]:
+        calls.append((count, backend_name))
         return launch(workspace)
 
     monkeypatch.setattr(run, "run_experiment", fake)
-    assert run.main([str(workspace / "e99.toml"), "--workers", "3"]) == 0
+    assert run.main([str(workspace / "e99.toml"), "--workers", "3", "--backend", "cupy"]) == 0
     lines = capsys.readouterr().out.splitlines()
     assert len(lines) == 4
     assert lines[0].startswith("e99_test reference s1: val accuracy ")
-    assert workers == [3]
+    assert calls == [(3, "cupy")]
 
 
 def test_main_reports_errors(workspace: Path, capsys: pytest.CaptureFixture[str]) -> None:

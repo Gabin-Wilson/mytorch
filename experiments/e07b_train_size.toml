@@ -1,0 +1,19 @@
+# E07b (5.06): learning curve, the reference trained on a stratified subset of the training split
+# (always the same subset for a given size). The largest runs come first so that the workers stay
+# busy until the end.
+
+[experiment]
+id = "e07b_train_size"
+base = "configs/reference.conf"
+seeds = [1, 2, 3]
+
+[variants.size_100]
+
+[variants.size_50]
+experiment.train_fraction = 0.5
+
+[variants.size_25]
+experiment.train_fraction = 0.25
+
+[variants.size_10]
+experiment.train_fraction = 0.1

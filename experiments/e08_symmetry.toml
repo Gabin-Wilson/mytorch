@@ -1,0 +1,14 @@
+# E08 (5.07): symmetry augmentation, on the whole training split (D24). mirror adds every training
+# board with files a and h swapped (castling rights dropped), so the training split doubles; it comes
+# first so that the workers stay busy until the end. color_swap is not measured: with the board seen
+# from the side to move (D18) it gives the same input as the original board.
+
+[experiment]
+id = "e08_symmetry"
+base = "configs/reference.conf"
+seeds = [1, 2, 3]
+
+[variants.mirror]
+metadata.augment = ["mirror"]
+
+[variants.none]
