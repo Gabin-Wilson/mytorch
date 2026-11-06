@@ -237,3 +237,139 @@
 - `docs/results.md` : E01 (85,88 ± 0,08 % en validation, 85,58 ± 0,05 % en test)
 - `docs/decisions.md` : D17
 - `README.md` : provenance du réseau livré et commande pour le refaire
+
+### 4.06 (correctif) · G.WI
+
+- `tests/tools/test_parallel.py` : poids comparés entre 1 et 3 workers à une tolérance près au lieu des octets ; sous Windows, OpenBLAS multithreadé somme dans un autre ordre que dans les workers à un fil, ce qui changeait le dernier bit des poids (les métriques restent comparées exactement)
+
+### 5.01 · G.WI
+
+- `experiments/e02_output.toml` : full5 contre canonical3, 3 graines
+- `runs/e02_output/` : 6 runs
+- `docs/figures/e02_curves.png`, `docs/figures/e02_confusion.png`, `docs/figures/e02_bars.png` : courbes, confusion du meilleur run, scores
+- `docs/results.md` : E02 (91,36 ± 0,09 % pour canonical3 contre 85,90 ± 0,21 % en validation)
+- `docs/decisions.md` : D18
+- `configs/reference.conf` : `canonical768` + `canonical3`, 768 entrées et 3 sorties
+- `configs/e01_reference.conf` : référence de E01 figée, celle du réseau livré ; `experiments/e01_baseline.toml` et `experiments/e02_output.toml` partent de ce fichier, leurs configs rejouées sont identiques à celles de `runs/` (écart : fichier en plus, sinon la commande du README ne referait plus le réseau livré)
+- Écart : les expériences de la Partie 5 sont numérotées de E02 (5.01) à E10 (5.09), car E01 est la référence de 4.08 ; celle de 7.02 devient E11
+
+### 3.03 (optimisation) · G.WI
+
+- `my_torch/optimizers/adam.py` : mise à jour en place dans deux tampons de travail, dans le même ordre d'opérations ; poids identiques au bit près et pas 2,2 fois plus rapide (Adam prenait 44 % d'une époque de la référence)
+- `tests/my_torch/test_optimizers.py` : adam avec décroissance des poids égal à la formule au bit près sur 5 pas en float32
+
+### 4.06 (bonus GPU) · G.WI
+
+- `my_torch/backend.py` : moteur de calcul (`use`, `active`, `xp`, `to_host`, `array_module`), numpy par défaut, CuPy importé seulement quand il est demandé
+- `my_torch/defaults.py` : moteurs disponibles et moteur par défaut
+- `my_torch/network.py` : le réseau garde le moteur de sa construction, y place ses poids et ses entrées, et rend prédictions et poids en numpy
+- `my_torch/layers/dropout.py` : masque tiré sur l'hôte puis placé comme l'entrée, mêmes tirages avec les deux moteurs
+- `my_torch/losses.py` : libellés, poids de classe et one-hot placés comme les logits
+- `my_torch/trainer.py`, `my_torch/serialization.py` : décompte des bonnes réponses et sauvegarde depuis l'hôte
+- `tools/bench/run.py` : option `--backend`, `experiment.backend` par variante, moteur noté dans `metrics.json`
+- `requirements-gpu.txt` : CuPy pour CUDA 13 (écart : dépendance optionnelle en plus, demandée par l'utilisateur)
+- `tests/my_torch/test_backend.py` : numpy par défaut, moteur inconnu ou CuPy absent signalés ; sur GPU, mêmes prédictions, même entraînement, mêmes pertes que numpy, réseau GPU relu par numpy (sautés sans GPU)
+- `tests/test_layering.py` : `cupy` permis dans `my_torch/backend.py` seulement
+- `tests/tools/test_run.py` : moteur venu de la ligne de commande ou de la variante, moteur inconnu refusé
+- `experiments/b02_backend.toml`, `runs/b02_backend/` : 6 runs, CPU contre GPU
+- `docs/figures/b02_curves.png`, `docs/figures/b02_confusion.png`, `docs/figures/b02_bars.png` : courbes, confusion, scores
+- `docs/results.md` : B02 (mêmes résultats, 3,4 fois plus rapide par époque)
+- `docs/decisions.md` : D21
+- `README.md` : `--backend`, installation de CuPy
+- Source : CuPy 14.1.1, interface compatible numpy et protocoles `__array_ufunc__` et `__array_function__` (NEP 13, NEP 18)
+
+### 5.02 · G.WI
+
+- `experiments/e03_init.toml` : normale naïve, Xavier, He et LeCun pour les couches relu, 3 graines
+- `runs/e03_init/` : 12 runs
+- `docs/figures/e03_curves.png`, `docs/figures/e03_confusion.png`, `docs/figures/e03_bars.png` : courbes, confusion du meilleur run, scores
+- `docs/results.md` : E03 (aucun changement, He conservé)
+- Source : Glorot et Bengio (2010), He et al. (2015), LeCun et al. (1998, "Efficient BackProp")
+
+### 5.03 · G.WI
+
+- `experiments/e04_activation.toml` : relu, leaky_relu et elu avec He, tanh et sigmoid avec Xavier, 3 graines
+- `runs/e04_activation/` : 15 runs
+- `docs/figures/e04_curves.png`, `docs/figures/e04_confusion.png`, `docs/figures/e04_bars.png` : courbes, confusion du meilleur run, scores
+- `docs/results.md` : E04 (elu, 92,39 % contre 91,36 % en validation), budget des balayages dans le protocole
+- `docs/decisions.md` : D19 ; D20 (écart : balayages de E05 à E09 sur un quart du train, référence finale confirmée sur tout le train)
+- `configs/reference.conf` : couches cachées en elu
+- Source : Clevert, Unterthiner et Hochreiter (2016), ELU ; Maas, Hannun et Ng (2013), leaky ReLU
+
+### 5.04 · G.WI
+
+- `experiments/e05a_batch.toml`, `experiments/e05b_optimizer.toml`, `experiments/e05c_lr.toml`, `experiments/e05d_schedule.toml`, `experiments/e05e_online.toml` : taille de lot, optimiseur, taux d'apprentissage, calendrier, lots de 1 (écart : 5 fichiers chaînés, une variable à la fois)
+- `runs/e05a_batch/`, `runs/e05b_optimizer/`, `runs/e05c_lr/`, `runs/e05d_schedule/`, `runs/e05e_online/` : 18, 12, 9, 12 et 12 runs
+- `docs/figures/e05a_*.png` à `docs/figures/e05e_*.png` : courbes, confusion du meilleur run, scores
+- `docs/results.md` : E05 (aucun changement : Adam à 0,001, lots de 256, plateau)
+- `configs/reference.conf` : calendrier écrit `{ type = "plateau" }`, mêmes réglages par défaut, pour que E05d puisse passer à un calendrier sans `factor` ni `patience`
+- `tools/bench/run.py` : une variante peut changer `experiment.train_fraction` et `experiment.max_epochs` (écart : fichier en plus, pour E05e et E07b)
+- `tests/tools/test_run.py` : réglages par variante, réglages invalides
+- `tools/bench/plot.py` : 8 couleurs distinctes pour les courbes (écart : fichier en plus, E05a a 6 variantes et E09 en a 8)
+- `README.md` : réglages par variante
+- Source : Kingma et Ba (2015), Adam ; Sutskever et al. (2013), momentum et Nesterov ; Bottou (2010), "Large-scale machine learning with stochastic gradient descent" ; Loshchilov et Hutter (2017), cosine
+
+### 5.05 · G.WI
+
+- `analyzer/data.py` : `resample = "oversample"`, copies tirées avec la graine de l'entraînement jusqu'à la taille de la plus grande classe du schéma, après l'augmentation et avant l'encodage, plateaux d'origine en premier dans leur ordre
+- `tests/analyzer/test_data.py` : chaque classe complétée, ordre d'origine gardé, même graine même résultat, classes comptées selon le schéma, augmentation avant le sur-échantillonnage, validation intacte
+- `experiments/e06_imbalance.toml` : none, balanced, oversample, sur un quart du train, 3 graines
+- `runs/e06_imbalance/` : 9 runs
+- `docs/figures/e06_curves.png`, `docs/figures/e06_confusion.png`, `docs/figures/e06_bars.png` : courbes, confusion du meilleur run, scores
+- `docs/results.md` : E06 (oversample, 83,49 % contre 82,96 % en validation)
+- `docs/decisions.md` : D22
+- `configs/reference.conf` : `resample = "oversample"`
+- Source : Buda, Maki et Mazurowski (2018), "A systematic study of the class imbalance problem in convolutional neural networks" ; King et Zeng (2001) pour les poids inverses des effectifs
+
+### 5.06 · G.WI
+
+- `experiments/e07a_regularization.toml` : none, l2, dropout, early_stopping, dropout_early_stopping, all, sur un quart du train, 3 graines
+- `experiments/e07b_train_size.toml` : 10, 25, 50 et 100 % du train (écart : `experiment.train_fraction` par variante)
+- `experiments/e07c_full_check.toml` : elu, oversample, l2, both, sur tout le train (écart : expérience en plus, garde-fou de D20)
+- `runs/e07a_regularization/`, `runs/e07b_train_size/`, `runs/e07c_full_check/` : 18, 12 et 12 runs, sur GPU
+- `docs/figures/e07a_*.png`, `docs/figures/e07b_*.png` (dont `e07b_scaling.png`, exactitude et temps selon la taille du train), `docs/figures/e07c_*.png`
+- `docs/results.md` : E07 (régularisation, courbe selon la taille du train, vérification sur tout le train), protocole et index à jour
+- `docs/decisions.md` : D23, D24 (retour à elu seul, annule D22 et D23 ; fin des balayages sur un quart du train)
+- `configs/reference.conf` : ni sur-échantillonnage ni L2, comme après E04
+- `experiments/e08_symmetry.toml`, `experiments/e09_capacity.toml`, `experiments/e10_mc.toml` : sur tout le train, E10 lit les runs de E09
+- Source : Krogh et Hertz (1992), décroissance des poids ; Srivastava et al. (2014), dropout ; Prechelt (1998), arrêt anticipé
+
+### 5.07 · G.WI
+
+- `analyzer/augment.py` : `mirror` (colonnes a et h échangées, droits de roque retirés, prise en passant suivie) et `color_swap` (plateau retourné et couleur du libellé échangée), registre de transformations, `augment` (chaque transformation ajoute la copie transformée de tout ce qui précède)
+- `analyzer/data.py` : augmentations branchées avant le sur-échantillonnage et l'encodage, seulement à l'entraînement
+- `tools/data/check_augment.py` : libellé de chaque plateau transformé recalculé avec python-chess sur les 9 fichiers du dataset, en parallèle, code 84 si un libellé change
+- `tests/analyzer/test_augment.py` : transformations sur des positions connues, libellés vérifiés par python-chess sur un échantillon de 1 plateau sur 500, `color_swap` identique au plateau d'origine avec `canonical768`
+- `tests/tools/test_cache.py` : l'augmentation inconnue de l'exemple passe de `mirror` à `rotate` (écart : fichier en plus)
+- `runs/e08_symmetry/check_augment.json` : 723 019 plateaux par transformation, 0 libellé changé
+- `experiments/e08_symmetry.toml` : none et mirror sur tout le train, 3 graines (écart : color_swap non mesuré, même entrée que le plateau d'origine avec `canonical768`)
+- `runs/e08_symmetry/` : 6 runs, sur GPU
+- `docs/figures/e08_curves.png`, `docs/figures/e08_confusion.png`, `docs/figures/e08_bars.png` : courbes, confusion du meilleur run, scores
+- `docs/results.md` : E08 (miroir, 95,13 % contre 92,39 % en validation)
+- `docs/decisions.md` : D25
+- `configs/reference.conf` : `augment = ["mirror"]`
+- `my_torch_network.nn` : livraison intermédiaire du run mirror de la graine 1 (95,24 % en validation, entraîné sur GPU, chargé et évalué avec numpy seul), sortie de l'exemple `full` du sujet, `make check-dump` vert dans l'image Epitech (Python 3.14, numpy 2.3.5)
+- `README.md` : commande `tools.data.check_augment`, provenance du réseau livré
+- Source : python-chess 1.11.2 (`Board.is_check`, `is_checkmate`) ; Shorten et Khoshgoftaar (2019), "A survey on image data augmentation for deep learning"
+
+### 5.08 · G.WI
+
+- `experiments/e09_capacity.toml` : 1x128, 1x512, 512-256 (référence), 2x512, 2x1024, 4x512, sur tout le train avec le miroir, 3 graines (écart : 3x1024 et 4x1024 non mesurés, environ 1 h 30 de calcul en plus pour des réseaux déjà sans gain à 2x1024)
+- `runs/e09_capacity/` : 18 runs, sur GPU
+- `docs/figures/e09_scaling.png` (exactitude et temps selon le nombre de paramètres), `docs/figures/e09_curves.png`, `docs/figures/e09_confusion.png`, `docs/figures/e09_bars.png`
+- `docs/results.md` : E09 (aucun changement, référence 512-256)
+- `docs/decisions.md` : D26 (bornes de la Partie 6)
+- `tools/bench/plot.py` : `--scaling params|train_size` (écart : fichier en plus, aussi utilisé par E07b)
+- `README.md` : option `--scaling`
+- Source : Goodfellow, Bengio et Courville, "Deep Learning" (2016), section 6.4 (profondeur et largeur)
+
+### 5.09 · G.WI
+
+- `tools/bench/mc.py` : évaluation sans réentraînement des runs d'une variante en prédiction classique et en moyenne de N passes MC dropout (même graine que l'analyzer), incertitude par groupes de même taille, `mc.json`, tableaux markdown, figures (écart : fichier en plus)
+- `tests/tools/test_mc.py` : mêmes libellés que l'analyzer avec `mc_samples`, groupes de même taille malgré les égalités, tableaux, figures, expériences invalides (écart : fichier en plus)
+- `experiments/e10_mc.toml` : runs de la référence de E09, 0, 1, 10 et 30 passes, 10 groupes (écart : fichier lu par `tools/bench/mc.py`)
+- `runs/e10_mc/` : 3 évaluations
+- `docs/figures/e10_mc.png`, `docs/figures/e10_uncertainty.png` : exactitude et temps selon le nombre de passes, taux d'erreur par groupe d'incertitude
+- `docs/results.md` : E10 (pas de gain à la prédiction, incertitude qui signale les erreurs)
+- `README.md` : commande `tools.bench.mc`
+- Source : Gal et Ghahramani (2016), "Dropout as a Bayesian approximation"

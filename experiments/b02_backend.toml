@@ -1,0 +1,15 @@
+# B02: the same runs computed by numpy on the CPU and by cupy on the GPU (optional backend, D21).
+# The reference on a quarter of the training split (D20), as in E05. Run with --workers 3: the three
+# GPU runs start together, then the three CPU runs, so that each group runs under the same load.
+
+[experiment]
+id = "b02_backend"
+base = "configs/reference.conf"
+seeds = [1, 2, 3]
+train_fraction = 0.25
+
+[variants.gpu]
+experiment.backend = "cupy"
+
+[variants.cpu]
+experiment.backend = "numpy"

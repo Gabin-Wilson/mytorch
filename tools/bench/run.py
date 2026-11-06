@@ -13,7 +13,9 @@ import numpy as np
 from analyzer.chessfile import read_chessfile
 from analyzer.errors import AnalyzerError
 from analyzer.training import train_network
+from my_torch import backend
 from my_torch.config import ConfigError, merge, parse_config
+from my_torch.defaults import BACKENDS, DEFAULT_BACKEND
 from my_torch.network import build_network
 from my_torch.serialization import LoadedNetwork, save
 from tools.bench.evaluate import evaluate_loaded
@@ -24,6 +26,9 @@ from tools.data.split import MANIFEST, SPLITS_DIR
 RUNS_DIR = Path("runs")
 EXPERIMENT_KEYS = ("id", "base", "seeds", "eval_test", "train_fraction", "max_epochs")
 DEFAULTS = {"eval_test": False, "train_fraction": 1.0, "max_epochs": 0}
+# Experiment settings a variant may change, as in: [variants.small] experiment.train_fraction = 0.1
+SETTINGS = "experiment"
+VARIANT_KEYS = ("train_fraction", "max_epochs", "backend")
 # Seed of the stratified subset drawn when train_fraction is below 1, the same for every run.
 SUBSET_SEED = 0
 MODEL = "model.nn"
@@ -55,6 +60,7 @@ class Job:
     splits_dir: Path
     output: Path
     cache_dir: Path
+    backend: str = DEFAULT_BACKEND
 
 
 @dataclass(frozen=True)
@@ -90,6 +96,8 @@ def load_experiment(path: str | Path) -> Experiment:
     for failed, key in problems:
         if failed:
             raise ExperimentError(f"{path}: invalid or missing {key}")
+    for name, overrides in variants.items():
+        _check_settings(path, name, overrides.get(SETTINGS, {}))
     return Experiment(
         head["id"],
         Path(head["base"]),
@@ -106,6 +114,7 @@ def plan_jobs(
     splits_dir: Path = SPLITS_DIR,
     runs_dir: Path = RUNS_DIR,
     cache_dir: Path = CACHE_DIR,
+    backend_name: str = DEFAULT_BACKEND,
 ) -> list[Job]:
     try:
         with experiment.base.open("rb") as handle:
@@ -114,12 +123,19 @@ def plan_jobs(
         raise ExperimentError(f"base {experiment.base}: {error}") from None
     jobs = []
     for variant, overrides in experiment.variants.items():
+        settings = {
+            "train_fraction": experiment.train_fraction,
+            "max_epochs": experiment.max_epochs,
+            "backend": backend_name,
+            **overrides.get(SETTINGS, {}),
+        }
+        changes = {key: value for key, value in overrides.items() if key != SETTINGS}
         for seed in experiment.seeds:
-            config = merge(base, overrides)
+            config = merge(base, changes)
             training = config.setdefault("training", {})
             training["seed"] = seed
-            if experiment.max_epochs:
-                training["epochs"] = min(training.get("epochs", 0), experiment.max_epochs)
+            if settings["max_epochs"]:
+                training["epochs"] = min(training.get("epochs", 0), settings["max_epochs"])
             try:
                 parse_config(config)
             except ConfigError as error:
@@ -132,16 +148,19 @@ def plan_jobs(
                     seed,
                     config,
                     experiment.eval_test,
-                    experiment.train_fraction,
+                    float(settings["train_fraction"]),
                     splits_dir,
                     output,
                     cache_dir,
+                    settings["backend"],
                 )
             )
     return jobs
 
 
 def run_job(job: Job) -> RunResult:
+    # Each run sets its backend first: the network is built with it, the data stays on the host.
+    backend.use(job.backend)
     config = parse_config(job.config)
     metadata = config.metadata
     train = training_data(job.splits_dir / "train.txt", metadata, job.seed, job.cache_dir)
@@ -165,6 +184,7 @@ def run_job(job: Job) -> RunResult:
         "variant": job.variant,
         "seed": job.seed,
         "split_fingerprint": json.loads((job.splits_dir / MANIFEST).read_text())["fingerprint"],
+        "backend": job.backend,
         "params": network.param_count(),
         "train_size": len(train[1]),
         "epochs": len(history.epochs),
@@ -186,11 +206,13 @@ def run_experiment(
     splits_dir: Path = SPLITS_DIR,
     runs_dir: Path = RUNS_DIR,
     cache_dir: Path = CACHE_DIR,
+    backend_name: str = DEFAULT_BACKEND,
 ) -> list[RunResult]:
     # Imported here because tools.bench.parallel builds on this module.
     from tools.bench.parallel import run_many
 
-    return run_many(plan_jobs(load_experiment(path), splits_dir, runs_dir, cache_dir), workers)
+    jobs = plan_jobs(load_experiment(path), splits_dir, runs_dir, cache_dir, backend_name)
+    return run_many(jobs, workers)
 
 
 def subset(data: tuple[np.ndarray, np.ndarray], fraction: float) -> tuple[np.ndarray, np.ndarray]:
@@ -221,14 +243,33 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--workers", type=int, default=1, help="runs in parallel, 1 BLAS thread each"
     )
+    parser.add_argument(
+        "--backend",
+        choices=BACKENDS,
+        default=DEFAULT_BACKEND,
+        help="array library of the runs (cupy computes on the GPU and is optional)",
+    )
     args = parser.parse_args(argv)
     try:
-        for result in run_experiment(args.experiment, args.workers):
+        for result in run_experiment(args.experiment, args.workers, backend_name=args.backend):
             print(summary(result), flush=True)
     except (ExperimentError, AnalyzerError, ConfigError, ValueError, OSError) as error:
         print(f"error: {error}", file=sys.stderr)
         return EXIT_ERROR
     return 0
+
+
+def _check_settings(path: str | Path, variant: str, settings: Any) -> None:
+    prefix = f"variants.{variant}.{SETTINGS}"
+    if not isinstance(settings, dict):
+        raise ExperimentError(f"{path}: invalid {prefix}")
+    unknown = sorted(set(settings) - set(VARIANT_KEYS))
+    if unknown:
+        raise ExperimentError(f"{path}: unknown entry {prefix}.{unknown[0]}")
+    checks = {"train_fraction": _fraction, "max_epochs": _count, "backend": BACKENDS.__contains__}
+    for key, value in settings.items():
+        if not checks[key](value):
+            raise ExperimentError(f"{path}: invalid {prefix}.{key}")
 
 
 def _int_list(value: Any) -> bool:

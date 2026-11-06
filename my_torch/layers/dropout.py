@@ -2,6 +2,7 @@ from typing import Any
 
 import numpy as np
 
+from my_torch.backend import array_module
 from my_torch.layers.base import LAYERS, Layer
 
 
@@ -35,8 +36,9 @@ class Dropout(Layer):
             self._mask = None
             return x
         # Inverted dropout: kept units are scaled so that the expected output equals the input.
+        # The mask is drawn on the host, so a seed gives the same masks with every backend.
         keep = rng.random(x.shape, dtype=np.float32) >= self.rate
-        self._mask = keep.astype(x.dtype) / x.dtype.type(1 - self.rate)
+        self._mask = array_module(x).asarray(keep.astype(x.dtype) / x.dtype.type(1 - self.rate))
         return x * self._mask
 
     def backward(self, grad_out: np.ndarray) -> np.ndarray:

@@ -1,0 +1,20 @@
+# E07c (5.05 and 5.06, confirmation, D20): the choices made on a quarter of the training split,
+# checked on the whole split. elu is the reference of E04 (no oversampling, no L2), both is the
+# reference after E07a.
+
+[experiment]
+id = "e07c_full_check"
+base = "configs/reference.conf"
+seeds = [1, 2, 3]
+
+[variants.elu]
+metadata.resample = "none"
+training.optimizer.weight_decay = 0.0
+
+[variants.oversample]
+training.optimizer.weight_decay = 0.0
+
+[variants.l2]
+metadata.resample = "none"
+
+[variants.both]

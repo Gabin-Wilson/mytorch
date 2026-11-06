@@ -1,0 +1,4 @@
+# Optional: training on an NVIDIA GPU with CUDA 13 (tools.bench.run --backend cupy, D21).
+# The analyzer, the generator and the delivered network never need it.
+-r requirements-dev.txt
+cupy-cuda13x[ctk]==14.1.1

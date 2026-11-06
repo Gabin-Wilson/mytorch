@@ -6,6 +6,7 @@ from typing import Any, Self
 
 import numpy as np
 
+from my_torch.backend import to_host
 from my_torch.defaults import (
     CLASS_WEIGHT_MODES,
     EARLY_STOPPING,
@@ -225,7 +226,7 @@ def _train_epoch(
         batch = order[start : start + batch_size]
         logits = net.forward(x[batch], training=True)
         total += loss.forward(logits, y[batch]) * len(batch)
-        correct += int((logits.argmax(axis=1) == y[batch]).sum())
+        correct += int((to_host(logits.argmax(axis=1)) == y[batch]).sum())
         net.backward(loss.backward())
         optimizer.step(net.parameters(), lr)
     return total / len(x), correct / len(x)

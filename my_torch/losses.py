@@ -4,6 +4,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 
+from my_torch.backend import array_module
 from my_torch.registry import Registry
 
 
@@ -26,8 +27,9 @@ def softmax(logits: np.ndarray) -> np.ndarray:
 
 
 def one_hot(y: np.ndarray, classes: int, dtype: np.dtype) -> np.ndarray:
-    out = np.zeros((len(y), classes), dtype=dtype)
-    out[np.arange(len(y)), y] = 1
+    xp = array_module(y)
+    out = xp.zeros((len(y), classes), dtype=dtype)
+    out[xp.arange(len(y)), y] = 1
     return out
 
 
@@ -47,12 +49,16 @@ class SoftmaxCrossEntropy(Loss):
         self._grad: np.ndarray | None = None
 
     def forward(self, logits: np.ndarray, y: np.ndarray) -> float:
+        xp = array_module(logits)
+        y = xp.asarray(y)
         classes = logits.shape[1]
         shifted = logits - logits.max(axis=1, keepdims=True)
         log_probs = shifted - np.log(np.exp(shifted).sum(axis=1, keepdims=True))
         target = one_hot(y, classes, logits.dtype) * (1 - self.label_smoothing)
         target += self.label_smoothing / classes
-        weights = np.ones(len(y)) if self.class_weights is None else self.class_weights[y]
+        weights = (
+            xp.ones(len(y)) if self.class_weights is None else xp.asarray(self.class_weights)[y]
+        )
         total = weights.sum()
         per_sample = -(target * log_probs).sum(axis=1)
         scale = (weights / total).astype(logits.dtype)[:, None]
@@ -74,6 +80,7 @@ class MeanSquaredError(Loss):
 
     def forward(self, logits: np.ndarray, y: np.ndarray) -> float:
         # Class indices are compared to their one-hot vector.
+        y = array_module(logits).asarray(y)
         target = y if y.shape == logits.shape else one_hot(y, logits.shape[1], logits.dtype)
         diff = logits - target
         self._grad = 2 * diff / diff.size

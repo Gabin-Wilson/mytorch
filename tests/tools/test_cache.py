@@ -106,5 +106,5 @@ def test_non_binary_features_are_stored_as_they_are(
 
 def test_failed_preparation_writes_nothing(split_file: Path, tmp_path: Path) -> None:
     with pytest.raises(AnalyzerError, match="unknown augmentation"):
-        training_data(split_file, {**METADATA, "augment": ["mirror"]}, 1, tmp_path / "cache")
+        training_data(split_file, {**METADATA, "augment": ["rotate"]}, 1, tmp_path / "cache")
     assert not (tmp_path / "cache").exists() or not any((tmp_path / "cache").iterdir())

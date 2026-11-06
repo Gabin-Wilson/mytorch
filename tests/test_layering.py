@@ -12,6 +12,8 @@ ALLOWED = {
     "tools": STDLIB | {"numpy", "matplotlib", "chess", "my_torch", "analyzer", "tools"},
     "entrypoints": STDLIB | {"numpy", "my_torch", "analyzer"},
 }
+# Optional GPU library, imported by the backend module only, and only when asked for.
+OPTIONAL = {"my_torch/backend.py": {"cupy"}}
 
 
 def imported_roots(source: str) -> set[str]:
@@ -35,7 +37,8 @@ SOURCES = [(layer, path) for layer in ALLOWED for path in sorted((ROOT / layer).
     ("layer", "path"), SOURCES, ids=[str(path.relative_to(ROOT)) for _, path in SOURCES]
 )
 def test_imports_respect_layering(layer: str, path: Path) -> None:
-    assert violations(path.read_text(), layer) == set()
+    optional = OPTIONAL.get(path.relative_to(ROOT).as_posix(), set())
+    assert violations(path.read_text(), layer) - optional == set()
 
 
 @pytest.mark.parametrize(
@@ -46,6 +49,8 @@ def test_imports_respect_layering(layer: str, path: Path) -> None:
         ("my_torch", "from tools.data import extract"),
         ("my_torch", "import matplotlib.pyplot as plt"),
         ("my_torch", "def load():\n    import chess\n"),
+        ("my_torch", "import cupy"),
+        ("analyzer", "import cupy"),
         ("analyzer", "from tools import bench"),
         ("analyzer", "import chess"),
         ("entrypoints", "import tools.bench"),

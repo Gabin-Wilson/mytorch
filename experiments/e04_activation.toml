@@ -1,0 +1,41 @@
+# E04 (5.03): activation of the hidden layers. Each one keeps the initializer the module gives it by
+# default: He for the relu family, Xavier for tanh and sigmoid.
+
+[experiment]
+id = "e04_activation"
+base = "configs/reference.conf"
+seeds = [1, 2, 3]
+
+[variants.relu]
+
+[variants.leaky_relu]
+network.layers = [
+  { type = "dense", units = 512, activation = "leaky_relu" },
+  { type = "dropout", rate = 0.2 },
+  { type = "dense", units = 256, activation = "leaky_relu" },
+  { type = "dense", units = 3 },
+]
+
+[variants.elu]
+network.layers = [
+  { type = "dense", units = 512, activation = "elu" },
+  { type = "dropout", rate = 0.2 },
+  { type = "dense", units = 256, activation = "elu" },
+  { type = "dense", units = 3 },
+]
+
+[variants.tanh]
+network.layers = [
+  { type = "dense", units = 512, activation = "tanh" },
+  { type = "dropout", rate = 0.2 },
+  { type = "dense", units = 256, activation = "tanh" },
+  { type = "dense", units = 3 },
+]
+
+[variants.sigmoid]
+network.layers = [
+  { type = "dense", units = 512, activation = "sigmoid" },
+  { type = "dropout", rate = 0.2 },
+  { type = "dense", units = 256, activation = "sigmoid" },
+  { type = "dense", units = 3 },
+]

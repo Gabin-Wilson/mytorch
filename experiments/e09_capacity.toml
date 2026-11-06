@@ -1,0 +1,52 @@
+# E09 (5.08): capacity of the network, width and depth of the hidden layers, from 1 x 128 to 2 x 1024
+# (3 x 1024 and 4 x 1024 left out: about 1 h 30 more with the mirror). Every variant keeps the
+# activation, the dropout after the first hidden layer and the training of the reference. The
+# heaviest variants come first so that the 4 workers stay busy until the end. Whole training split
+# (D24): the best run of the variant kept is the delivered network, and its runs feed E10.
+
+[experiment]
+id = "e09_capacity"
+base = "configs/reference.conf"
+seeds = [1, 2, 3]
+
+[variants.2x1024]
+network.layers = [
+  { type = "dense", units = 1024, activation = "elu" },
+  { type = "dropout", rate = 0.2 },
+  { type = "dense", units = 1024, activation = "elu" },
+  { type = "dense", units = 3 },
+]
+
+[variants.4x512]
+network.layers = [
+  { type = "dense", units = 512, activation = "elu" },
+  { type = "dropout", rate = 0.2 },
+  { type = "dense", units = 512, activation = "elu" },
+  { type = "dense", units = 512, activation = "elu" },
+  { type = "dense", units = 512, activation = "elu" },
+  { type = "dense", units = 3 },
+]
+
+[variants.2x512]
+network.layers = [
+  { type = "dense", units = 512, activation = "elu" },
+  { type = "dropout", rate = 0.2 },
+  { type = "dense", units = 512, activation = "elu" },
+  { type = "dense", units = 3 },
+]
+
+[variants.reference]
+
+[variants.1x512]
+network.layers = [
+  { type = "dense", units = 512, activation = "elu" },
+  { type = "dropout", rate = 0.2 },
+  { type = "dense", units = 3 },
+]
+
+[variants.1x128]
+network.layers = [
+  { type = "dense", units = 128, activation = "elu" },
+  { type = "dropout", rate = 0.2 },
+  { type = "dense", units = 3 },
+]

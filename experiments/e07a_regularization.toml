@@ -1,0 +1,42 @@
+# E07a (5.06): overfitting and regularization. Early stopping is turned off by a patience equal to the
+# 40 epochs and no restore (an empty table would keep the one of the reference): those variants keep
+# the weights of the last epoch. L2 is the weight decay of the optimizer (biases are not decayed).
+
+[experiment]
+id = "e07a_regularization"
+base = "configs/reference.conf"
+seeds = [1, 2, 3]
+# Every run trains on the same stratified quarter of the training split (D20).
+train_fraction = 0.25
+
+[variants.none]
+network.layers = [
+  { type = "dense", units = 512, activation = "elu" },
+  { type = "dense", units = 256, activation = "elu" },
+  { type = "dense", units = 3 },
+]
+training.early_stopping = { patience = 40, restore_best = false }
+
+[variants.l2]
+network.layers = [
+  { type = "dense", units = 512, activation = "elu" },
+  { type = "dense", units = 256, activation = "elu" },
+  { type = "dense", units = 3 },
+]
+training.early_stopping = { patience = 40, restore_best = false }
+training.optimizer.weight_decay = 0.0001
+
+[variants.dropout]
+training.early_stopping = { patience = 40, restore_best = false }
+
+[variants.early_stopping]
+network.layers = [
+  { type = "dense", units = 512, activation = "elu" },
+  { type = "dense", units = 256, activation = "elu" },
+  { type = "dense", units = 3 },
+]
+
+[variants.dropout_early_stopping]
+
+[variants.all]
+training.optimizer.weight_decay = 0.0001

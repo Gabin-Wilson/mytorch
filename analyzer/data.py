@@ -3,6 +3,7 @@ from typing import Any
 
 import numpy as np
 
+from analyzer.augment import TRANSFORMS, augment
 from analyzer.chessfile import Entry
 from analyzer.constants import DEFAULT_AUGMENT, DEFAULT_RESAMPLE, NO_LABEL
 from analyzer.encoding import ENCODERS, Encoder
@@ -10,21 +11,15 @@ from analyzer.errors import AnalyzerError
 from analyzer.labels import LABEL_SCHEMES, LabelError, LabelScheme
 from my_torch.registry import Registry, UnknownComponentError
 
-AUGMENTATIONS: tuple[str, ...] = ()
-RESAMPLINGS = (DEFAULT_RESAMPLE,)
+AUGMENTATIONS = tuple(TRANSFORMS)
+OVERSAMPLE = "oversample"
+RESAMPLINGS = (DEFAULT_RESAMPLE, OVERSAMPLE)
 
 
 def encode_entries(
     entries: Sequence[Entry], encoder: Encoder, scheme: LabelScheme
 ) -> tuple[np.ndarray, np.ndarray]:
-    labels = np.empty(len(entries), dtype=np.int64)
-    for row, entry in enumerate(entries):
-        try:
-            labels[row] = (
-                NO_LABEL if entry.label is None else scheme.to_index(entry.label, entry.board)
-            )
-        except LabelError as error:
-            raise LabelError(f"line {entry.line_no}: {error}") from None
+    labels = _class_indices(entries, scheme)
     return encoder.encode([entry.board for entry in entries]), labels
 
 
@@ -33,7 +28,7 @@ def prepare_training_data(
 ) -> tuple[np.ndarray, np.ndarray]:
     encoder, scheme = _components(metadata)
     augmented = _augment(entries, metadata, seed)
-    resampled = _resample(augmented, metadata, seed)
+    resampled = _resample(augmented, metadata, scheme, seed)
     return encode_entries(resampled, encoder, scheme)
 
 
@@ -44,6 +39,18 @@ def prepare_eval_data(
     _augmentations(metadata)
     _resampling(metadata)
     return encode_entries(entries, encoder, scheme)
+
+
+def _class_indices(entries: Sequence[Entry], scheme: LabelScheme) -> np.ndarray:
+    labels = np.empty(len(entries), dtype=np.int64)
+    for row, entry in enumerate(entries):
+        try:
+            labels[row] = (
+                NO_LABEL if entry.label is None else scheme.to_index(entry.label, entry.board)
+            )
+        except LabelError as error:
+            raise LabelError(f"line {entry.line_no}: {error}") from None
+    return labels
 
 
 def _components(metadata: Mapping[str, Any]) -> tuple[Encoder, LabelScheme]:
@@ -81,10 +88,23 @@ def _resampling(metadata: Mapping[str, Any]) -> str:
 
 
 def _augment(entries: Sequence[Entry], metadata: Mapping[str, Any], seed: int) -> Sequence[Entry]:
-    _augmentations(metadata)
-    return entries
+    kinds = _augmentations(metadata)
+    return augment(entries, kinds) if kinds else entries
 
 
-def _resample(entries: Sequence[Entry], metadata: Mapping[str, Any], seed: int) -> Sequence[Entry]:
-    _resampling(metadata)
-    return entries
+def _resample(
+    entries: Sequence[Entry], metadata: Mapping[str, Any], scheme: LabelScheme, seed: int
+) -> Sequence[Entry]:
+    if _resampling(metadata) == DEFAULT_RESAMPLE:
+        return entries
+    # Each class of the scheme gets random copies of its own entries until it is as large as the
+    # largest class. The original entries come first, in their order.
+    labels = _class_indices(entries, scheme)
+    classes, counts = np.unique(labels, return_counts=True)
+    rng = np.random.default_rng(seed)
+    extra = [
+        rng.choice(np.flatnonzero(labels == label), counts.max() - count)
+        for label, count in zip(classes, counts, strict=True)
+    ]
+    rows = np.concatenate([np.arange(len(entries)), *extra])
+    return [entries[row] for row in rows]

@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 from matplotlib.figure import Figure
-from matplotlib.ticker import MaxNLocator
+from matplotlib.ticker import MaxNLocator, NullFormatter
 
 from tools.bench.evaluate import FULL_LABELS
 from tools.bench.report import Run, by_variant, load_runs, spread
@@ -19,6 +19,10 @@ TRAIN_STYLE = {"linestyle": "-", "linewidth": 1.4}
 VAL_STYLE = {"linestyle": "--", "linewidth": 1.4}
 SEED_ALPHA = 0.85
 CURVES = (("loss", "Perte"), ("accuracy", "Exactitude"))
+# Metrics a variant can be placed by on the x axis of the scaling figure.
+SCALING = {"params": "paramètres", "train_size": "plateaux d'entraînement"}
+# Curves of up to 8 variants keep distinct colors.
+VARIANT_COLORS = (*SERIES, "#7b61c9", "#0f9fb5", "#8a8f98")
 
 
 def style(axes: Any, title: str) -> None:
@@ -42,7 +46,7 @@ def plot_curves(runs: Sequence[Run], title: str, path: Path) -> None:
     for axes, (key, name) in zip(panels, CURVES, strict=True):
         style(axes, f"{name} par époque (trait plein : train, tirets : val)")
         for color_index, (variant, members) in enumerate(groups.items()):
-            color = SERIES[color_index % len(SERIES)]
+            color = VARIANT_COLORS[color_index % len(VARIANT_COLORS)]
             for order, run in enumerate(members):
                 epochs = [log["epoch"] for log in run.history["epochs"]]
                 label = variant if order == 0 else None
@@ -122,7 +126,49 @@ def plot_bars(runs: Sequence[Run], title: str, path: Path) -> None:
     _save(fig, path)
 
 
-def plot_experiment(directory: Path, figures: Path) -> list[Path]:
+def plot_scaling(runs: Sequence[Run], key: str, title: str, path: Path) -> None:
+    # One point per variant, placed by the mean of the metric, sorted along the x axis.
+    groups = sorted(
+        by_variant(runs).items(), key=lambda item: spread([r.metrics[key] for r in item[1]])[0]
+    )
+    x = [spread([run.metrics[key] for run in members])[0] for _, members in groups]
+    fig = figure(9, 3.6)
+    score, cost = fig.subplots(1, 2)
+    style(score, "Exactitude à la meilleure époque (%), moyenne ± écart type")
+    for index, (split, name) in enumerate((("val", "validation"), ("train", "entraînement"))):
+        stats = [
+            spread([100 * run.best[f"{split}_accuracy"] for run in members])
+            for _, members in groups
+        ]
+        means, stds = zip(*stats, strict=True)
+        line = TRAIN_STYLE if split == "train" else VAL_STYLE
+        score.errorbar(
+            x, means, yerr=stds, color=SERIES[index], capsize=3, marker="o", label=name, **line
+        )
+    for value, (variant, members) in zip(x, groups, strict=True):
+        top = spread([100 * run.best["val_accuracy"] for run in members])[0]
+        score.annotate(
+            variant,
+            (value, top),
+            textcoords="offset points",
+            xytext=(0, -12),
+            ha="center",
+            fontsize=7,
+            color=INK_SOFT,
+        )
+    score.legend(frameon=False, fontsize=8, labelcolor=INK_SOFT)
+    style(cost, "Secondes par époque")
+    seconds = [spread([run.metrics["seconds_per_epoch"] for run in m])[0] for _, m in groups]
+    cost.plot(x, seconds, color=SERIES[2], marker="o", **TRAIN_STYLE)
+    for axes in (score, cost):
+        axes.set_xscale("log")
+        axes.xaxis.set_minor_formatter(NullFormatter())
+        axes.set_xlabel(f"{SCALING[key]} (échelle log)", color=INK_SOFT, fontsize=8)
+    fig.suptitle(title, color=INK, fontsize=11, x=0.01, ha="left")
+    _save(fig, path)
+
+
+def plot_experiment(directory: Path, figures: Path, scaling: str | None = None) -> list[Path]:
     runs = load_runs(directory)
     prefix = directory.name.split("_")[0]
     best = max(runs, key=lambda run: run.metrics["val"]["accuracy"])
@@ -132,6 +178,10 @@ def plot_experiment(directory: Path, figures: Path) -> list[Path]:
         best, f"Matrice de confusion en validation, {best.variant} s{best.seed}", paths[1]
     )
     plot_bars(runs, f"{directory.name} : scores de validation par variante", paths[2])
+    if scaling:
+        paths.append(figures / f"{prefix}_scaling.png")
+        title = f"{directory.name} : score et coût selon les {SCALING[scaling]}"
+        plot_scaling(runs, scaling, title, paths[-1])
     return paths
 
 
@@ -139,9 +189,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Figures of the runs of an experiment.")
     parser.add_argument("runs", type=Path, help="runs/<experiment id>")
     parser.add_argument("--out", type=Path, default=FIGURES_DIR)
+    parser.add_argument(
+        "--scaling", choices=tuple(SCALING), help="also plot score and cost against this metric"
+    )
     args = parser.parse_args(argv)
     try:
-        for path in plot_experiment(args.runs, args.out):
+        for path in plot_experiment(args.runs, args.out, args.scaling):
             print(path)
     except (ValueError, KeyError, OSError) as error:
         print(f"error: {error}", file=sys.stderr)

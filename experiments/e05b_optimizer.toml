@@ -1,0 +1,20 @@
+# E05b (5.04, second of five): optimizer, with the batch size kept by E05a. SGD runs with the learning
+# rates it is usually given: 0.1 alone, 0.01 with a momentum of 0.9.
+
+[experiment]
+id = "e05b_optimizer"
+base = "configs/reference.conf"
+seeds = [1, 2, 3]
+# Every run trains on the same stratified quarter of the training split (D20).
+train_fraction = 0.25
+
+[variants.sgd]
+training.optimizer = { type = "sgd", lr = 0.1 }
+
+[variants.momentum]
+training.optimizer = { type = "sgd", lr = 0.01, momentum = 0.9 }
+
+[variants.nesterov]
+training.optimizer = { type = "sgd", lr = 0.01, momentum = 0.9, nesterov = true }
+
+[variants.adam]

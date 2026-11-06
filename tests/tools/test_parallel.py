@@ -3,9 +3,11 @@ import os
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 from test_run import launch, workspace
 
+from my_torch.serialization import load
 from tools.bench import parallel
 from tools.bench.parallel import BLAS_THREADS, pool_map, run_many, single_thread_blas
 from tools.bench.run import load_experiment, plan_jobs
@@ -17,6 +19,10 @@ def without_time(value: Any) -> Any:
     if isinstance(value, dict):
         return {k: without_time(v) for k, v in value.items() if "seconds" not in k}
     return value
+
+
+def weights(run: Path) -> dict[str, np.ndarray]:
+    return load(run / "model.nn").network.get_weights()
 
 
 def test_workers_see_a_single_blas_thread() -> None:
@@ -43,13 +49,18 @@ def test_same_results_with_one_or_several_workers(workspace: Path) -> None:
         workspace / "cache",
     )
     sequential = run_many(jobs, workers=1)
-    models = [(result.directory / "model.nn").read_bytes() for result in sequential]
+    models = [weights(result.directory) for result in sequential]
     concurrent = run_many(jobs, workers=3)
     assert [(r.variant, r.seed) for r in concurrent] == [(r.variant, r.seed) for r in sequential]
     assert [without_time(r.metrics) for r in concurrent] == [
         without_time(r.metrics) for r in sequential
     ]
-    assert [(r.directory / "model.nn").read_bytes() for r in concurrent] == models
+    # A multithreaded BLAS may sum in another order, so weights only match up to rounding.
+    for result, expected in zip(concurrent, models, strict=True):
+        actual = weights(result.directory)
+        assert actual.keys() == expected.keys()
+        for name, values in expected.items():
+            np.testing.assert_allclose(actual[name], values, rtol=1e-5, atol=1e-6)
 
 
 def test_invalid_worker_count() -> None:

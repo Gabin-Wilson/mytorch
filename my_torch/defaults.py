@@ -2,6 +2,9 @@ import numpy as np
 
 DTYPE = np.float32
 PREDICT_BATCH_SIZE = 4096
+# Array libraries a network can compute with. cupy (GPU) is optional and only used when asked.
+BACKENDS = ("numpy", "cupy")
+DEFAULT_BACKEND = "numpy"
 # Smallest probability used by the log loss, so that a confident mistake costs a finite amount.
 PROBA_FLOOR = 1e-12
 

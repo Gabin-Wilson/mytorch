@@ -1,0 +1,20 @@
+# E02 (5.01): 5 complete labels with the side to move, against the board seen from the side to move
+# with 3 labels. Both are scored on the decoded complete labels.
+
+[experiment]
+id = "e02_output"
+base = "configs/e01_reference.conf"
+seeds = [1, 2, 3]
+
+[variants.full5]
+
+[variants.canonical3]
+network.input = 768
+network.layers = [
+  { type = "dense", units = 512, activation = "relu" },
+  { type = "dropout", rate = 0.2 },
+  { type = "dense", units = 256, activation = "relu" },
+  { type = "dense", units = 3 },
+]
+metadata.encoder = "canonical768"
+metadata.labels = "canonical3"

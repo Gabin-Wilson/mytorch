@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 
+from my_torch.backend import to_host
 from my_torch.network import Network, build_network
 from my_torch.trainer import TrainConfig
 
@@ -41,7 +42,7 @@ def save(
 ) -> None:
     tensors, blobs, offset = [], [], 0
     for name, value, _ in network.parameters():
-        blob = np.ascontiguousarray(value, dtype=WEIGHT_DTYPE).tobytes()
+        blob = np.ascontiguousarray(to_host(value), dtype=WEIGHT_DTYPE).tobytes()
         tensors.append({"name": name, "shape": list(value.shape), "offset": offset})
         blobs.append(blob)
         offset += len(blob)

@@ -1,0 +1,10 @@
+# E10 (5.09): classic prediction against the mean of N MC dropout passes. Nothing is trained: the
+# networks of the final reference, trained on the whole split in E09, are scored on the validation
+# split, and the boards are cut into groups of equal size by the spread of the chosen class.
+
+[experiment]
+id = "e10_mc"
+runs = "runs/e09_capacity"
+variant = "reference"
+samples = [0, 1, 10, 30]
+bins = 10
