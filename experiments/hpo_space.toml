@@ -1,0 +1,62 @@
+# Hyperparameter search (Part 6), read by tools.hpo.random_search and tools.hpo.genetic. Bounds of
+# D26: 2 to 4 hidden layers of 256 to 1024 units, elu, dropout 0 to 0.3, Adam rate 0.0005 to 0.003,
+# batches of 128 to 512, weight decay 0 to 1e-5, with the mirror, on the whole training split. Every
+# trial is the reference with the parameters below; the reference itself is inside the space.
+
+[search]
+base = "configs/reference.conf"
+# Training seed of every trial, so that two trials differ by their parameters only. The noise
+# between seeds is measured in 6.04, where the configuration kept is trained with 3 seeds.
+seed = 1
+# Trials of each method: random search and genetic algorithm get the same budget.
+trials = 32
+
+[budget]
+# Whole training split (D24, D26).
+train_fraction = 1.0
+# Bounded budget of a trial, about 13 min on GPU with 4 trials at a time. A short budget favors the
+# networks that learn fast (E09), so the configuration kept is retrained up to 80 epochs in 6.04.
+max_epochs = 20
+
+[template]
+# MLP of depth hidden layers: the first has width units, each next one taper times the previous,
+# rounded to units_step and never below min_units. Dropout after the first hidden layer only, as
+# in the reference. The output layer is the one of the base.
+min_units = 256
+units_step = 32
+
+[params]
+depth = { type = "uniform", low = 2, high = 4, step = 1 }
+width = { type = "log_uniform", low = 256, high = 1024, step = 32 }
+taper = { type = "uniform", low = 0.5, high = 1.0 }
+activation = { type = "categorical", choices = ["elu"] }
+dropout = { type = "uniform", low = 0.0, high = 0.3 }
+lr = { type = "log_uniform", low = 0.0005, high = 0.003, key = "training.optimizer.lr" }
+batch_size = { type = "categorical", choices = [128, 256, 512], key = "training.batch_size" }
+# No weight decay, or a light one: 1e-4 already slows learning on the whole split (E07c).
+weight_decay = { type = "categorical", choices = [
+  0.0,
+  1e-6,
+  3e-6,
+  1e-5,
+], key = "training.optimizer.weight_decay" }
+
+[random]
+id = "hpo_random"
+# Seed of the draws, not of the trainings.
+seed = 1
+
+[genetic]
+id = "hpo_genetic"
+seed = 2
+# 8 random individuals, then 6 generations of 4 children: 8 + 6 x 4 = 32 trials, as above.
+population = 8
+# The 4 best individuals are kept as they are, without a new training.
+elites = 4
+# Each parent is the best of 3 individuals drawn from the population.
+tournament = 3
+# Uniform crossover (each gene from either parent), otherwise a copy of the first parent.
+crossover_rate = 0.9
+# Each gene mutates with this probability, by a step of mutation_scale times its range.
+mutation_rate = 0.25
+mutation_scale = 0.15

@@ -29,6 +29,9 @@ Chaque changement qui touche aux données, à l'encodage ou à l'entraînement e
 | E08 | Augmentation par symétrie | D25 |
 | E09 | Capacité du réseau | aucun changement ; bornes de la Partie 6 (D26) |
 | E10 | MC dropout et incertitude | aucun changement (prédiction classique) |
+| H01 | Recherche aléatoire d'hyperparamètres | aucune décision (voir H03) |
+| H02 | Algorithme génétique | aucune décision (voir H03) |
+| H03 | Comparaison des méthodes et configuration retenue | D27, D28 |
 
 Préfixes : R (données), E (expériences), B (performance de calcul), H (recherche d'hyperparamètres), F (réseau final).
 
@@ -647,3 +650,115 @@ Résultats identiques dans les 4 cas : mêmes métriques et mêmes historiques, 
 
 - Lecture : la moyenne de 30 passes retrouve l'exactitude de la prédiction classique (95,14 % contre 95,13 %), sans gain mesurable, et une passe seule perd 1,5 point : un seul masque de dropout bruite la prédiction, et la moyenne de nombreux masques revient vers le réseau complet, que le dropout inversé approche déjà. Le coût, lui, croît avec le nombre de passes : 36,8 s pour la validation avec 30 passes contre 1,0 s. En revanche, l'écart entre les passes est un très bon signal d'erreur : les 40 % de plateaux les plus sûrs ne contiennent presque aucune erreur, les 10 % les plus incertains en contiennent 27 %, et les deux groupes les plus incertains (20 % des plateaux) regroupent environ 82 % des erreurs. Le MC dropout sert donc à dire quand le réseau doute, pas à mieux prédire.
 - Décision : aucun changement, prédiction classique (`metadata.mc_samples = 0`) dans le réseau livré. L'incertitude reste utilisable pour analyser les erreurs.
+
+## H01 · Recherche aléatoire
+
+- Question : quelle configuration une recherche aléatoire trouve-t-elle dans l'espace borné par D26, à budget fixé ?
+- Espace (`experiments/hpo_space.toml`) : 2 à 4 couches cachées elu ; première couche de 256 à 1024 neurones (tirage logarithmique, pas de 32) ; chaque couche suivante multipliée par un rétrécissement de 0,5 à 1, sans descendre sous 256 ; dropout de 0 à 0,3 après la première couche ; Adam avec un taux d'apprentissage de 0,0005 à 0,003 (logarithmique) ; lot de 128, 256 ou 512 ; weight decay de 0, 1e-6, 3e-6 ou 1e-5. Le reste vient de la référence (miroir, calendrier plateau, arrêt anticipé).
+- Méthode : 32 essais tirés d'avance (graine 1), chacun entraîné une fois sur tout le train, 20 époques au plus, avec la même graine d'entraînement, et noté sur l'exactitude de validation.
+- Commande : `python3 -m tools.hpo.random_search experiments/hpo_space.toml --workers 4 --backend cupy --top 10`
+- Run : `runs/hpo_random/` (`trials.jsonl`, un run par essai)
+- Figures : `docs/figures/h01_progress.png`, `docs/figures/h01_importance.png`
+- Poste : NVIDIA RTX 3080 (D21), 4 essais à la fois, 1 h 40 (6,4 h de calcul cumulé).
+
+Les 10 meilleurs essais :
+
+| Essai | Exactitude val (%) | F1 macro val (%) | Couches | dropout | lr | batch_size | weight_decay | Époques | Paramètres |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| t11 | 96,21 | 95,26 | 832-768-736 | 0,263 | 0,00116 | 128 | 3e-06 | 20 | 1 847 747 |
+| t30 | 95,97 | 95,06 | 448-448-448-416 | 0,188 | 0,00173 | 256 | 3e-06 | 20 | 934 851 |
+| t31 | 95,89 | 94,82 | 448-448-416 | 0,0604 | 0,00294 | 128 | 3e-06 | 20 | 733 699 |
+| t01 | 95,88 | 94,90 | 960-544-320 | 0,285 | 0,000874 | 256 | 1e-05 | 20 | 1 436 387 |
+| t07 | 95,68 | 94,70 | 608-576-544 | 0,0119 | 0,00129 | 512 | 1e-05 | 20 | 1 133 859 |
+| t05 | 95,53 | 94,44 | 992-960-960 | 0,217 | 0,00132 | 256 | 1e-05 | 20 | 2 641 571 |
+| t13 | 95,52 | 94,44 | 608-544-480 | 0,289 | 0,000655 | 128 | 0 | 20 | 1 061 891 |
+| t15 | 95,40 | 94,32 | 800-768-704 | 0,198 | 0,000776 | 512 | 3e-06 | 20 | 1 773 859 |
+| t29 | 95,34 | 94,21 | 704-416-256-256 | 0,118 | 0,000758 | 128 | 0 | 20 | 1 007 971 |
+| t14 | 95,15 | 94,05 | 896-640-448 | 0,177 | 0,000522 | 256 | 3e-06 | 20 | 1 551 619 |
+
+| Paramètre | Corrélation de rang avec l'exactitude | Meilleur essai |
+| --- | ---: | ---: |
+| depth | +0,52 | 3 |
+| width | +0,63 | 832 |
+| taper | +0,34 | 0,931 |
+| dropout | +0,23 | 0,263 |
+| lr | -0,15 | 0,00116 |
+| batch_size | -0,07 | 128 |
+| weight_decay | +0,08 | 3e-06 |
+| paramètres | +0,75 | 1 847 747 |
+| couches |  | 832-768-736 |
+
+![Exactitude de chaque essai et meilleure jusqu'ici](figures/h01_progress.png)
+
+![Exactitude selon chaque paramètre](figures/h01_importance.png)
+
+- Lecture : le meilleur essai, t11 (832-768-736, dropout 0,26, lot de 128), atteint 96,21 % en validation en 20 époques, contre 95,13 ± 0,13 % pour la référence en 40 (E09) ; les 5 meilleurs font 95,93 % en moyenne, la médiane des 32 essais 94,59 %. La profondeur ressort d'abord : 95,28 % en moyenne avec 3 couches (13 essais), 94,87 % avec 4 (8 essais), 93,31 % avec 2 (11 essais, jamais au-dessus de 94,64 %). Viennent ensuite la taille (corrélation de rang de +0,75 avec le nombre de paramètres) et des couches de largeurs proches (rétrécissement près de 1). Dans leurs bornes, le taux d'apprentissage, le lot et le weight decay n'ont pas d'effet net (corrélation sous 0,15 en valeur absolue) ; le lot de 128 coûte en revanche 3 fois plus que celui de 512 (1 204 s contre 376 s par essai en moyenne). Deux réserves : 30 essais sur 32 vont jusqu'à la 20e époque, dont 18 avec leur meilleure exactitude à la dernière, donc le budget coupe des réseaux qui progressent encore et favorise ceux qui apprennent vite, comme les plus gros (E09 : 2x1024 était devant à 20 époques et finissait derrière) ; et chaque essai n'a qu'une graine, alors que l'écart type entre graines de la référence est de 0,13 point.
+- Décision : aucune à ce stade. Le meilleur essai des deux méthodes est confirmé sur 3 graines et 80 époques dans H03.
+
+## H02 · Algorithme génétique
+
+- Question : avec le même espace et le même budget que H01, un algorithme génétique trouve-t-il mieux que la recherche aléatoire ?
+- Méthode : population de 8 configurations tirées au hasard (graine 2), puis 6 générations. À chaque génération, les 4 meilleures configurations restent sans être réentraînées (élitisme) et 4 enfants sont entraînés : deux parents choisis par tournoi de 3, croisement uniforme (probabilité 0,9, chaque paramètre pris à l'un ou l'autre parent), mutation de chaque paramètre avec une probabilité de 0,25 (décalage d'écart type 15 % de son intervalle, en échelle logarithmique pour la largeur et le taux d'apprentissage, autre valeur pour un paramètre à choix), et jamais un enfant identique à une configuration déjà entraînée. Soit 8 + 6 x 4 = 32 essais, avec le même budget par essai que H01.
+- Commande : `python3 -m tools.hpo.genetic experiments/hpo_space.toml --workers 4 --backend cupy --top 10`
+- Run : `runs/hpo_genetic/` (`trials.jsonl`, un run par essai)
+- Figures : `docs/figures/h02_progress.png`, `docs/figures/h02_importance.png`
+- Poste : NVIDIA RTX 3080 (D21), 4 essais à la fois, 2 h 30 (7,4 h de calcul cumulé).
+
+Les 10 meilleurs essais :
+
+| Essai | Génération | Exactitude val (%) | F1 macro val (%) | Couches | dropout | lr | batch_size | weight_decay | Époques | Paramètres |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| g5_02 | 5 | 96,14 | 95,17 | 480-480-480-480 | 0,182 | 0,00221 | 128 | 3e-06 | 20 | 1 063 203 |
+| g0_08 | 0 | 96,12 | 95,18 | 480-448-416-416 | 0,184 | 0,00221 | 256 | 1e-06 | 20 | 946 115 |
+| g1_04 | 1 | 96,12 | 95,16 | 480-480-480-448 | 0,182 | 0,00221 | 256 | 3e-06 | 20 | 1 047 715 |
+| g6_04 | 6 | 96,01 | 95,03 | 480-480-480-480 | 0,182 | 0,00163 | 256 | 3e-06 | 20 | 1 063 203 |
+| g3_04 | 3 | 95,97 | 94,98 | 480-480-480-480 | 0,182 | 0,00221 | 256 | 3e-06 | 20 | 1 063 203 |
+| g1_01 | 1 | 95,94 | 94,99 | 448-416-352-320 | 0,0276 | 0,000971 | 128 | 1e-05 | 20 | 792 003 |
+| g0_01 | 0 | 95,83 | 94,84 | 384-352-320-288 | 0,0276 | 0,00147 | 128 | 1e-05 | 20 | 637 091 |
+| g5_03 | 5 | 95,76 | 94,75 | 416-352-288-256 | 0,0276 | 0,00147 | 128 | 3e-06 | 20 | 643 107 |
+| g4_02 | 4 | 95,75 | 94,75 | 416-352-288-256 | 0,0276 | 0,00147 | 128 | 1e-05 | 20 | 643 107 |
+| g4_03 | 4 | 95,75 | 94,74 | 480-480-480 | 0,182 | 0,00221 | 256 | 1e-06 | 20 | 832 323 |
+
+![Exactitude de chaque essai, génération par génération](figures/h02_progress.png)
+
+![Exactitude selon chaque paramètre](figures/h02_importance.png)
+
+- Lecture : le meilleur essai, g5_02 (4 couches de 480, dropout 0,18, lot de 128), atteint 96,14 %, mais la population de départ contenait déjà g0_08 à 96,12 % : en 6 générations, l'évolution n'a ajouté que 0,02 point au meilleur score, moins que le bruit d'une graine (0,13 point). L'algorithme a surtout exploité g0_08 : 16 des 24 enfants reprennent son dropout (0,182 ou 0,184) et 13 son taux d'apprentissage (0,00221), et 23 des 32 essais ont 4 couches. Il fait donc moins de mauvais essais que le hasard (médiane de 95,51 % contre 94,59 %), mais l'exactitude moyenne d'une génération ne monte pas (de 95,2 à 95,8 % sans tendance) : chaque essai n'a qu'une graine, et l'élitisme garde aussi les essais chanceux. Il coûte enfin plus cher : 7,4 h de calcul contre 6,4 h (des réseaux à 4 couches presque partout), et 2 h 30 au lieu de 1 h 40, car chaque génération attend son enfant le plus lent. Dans une population aussi resserrée, les corrélations de rang de la figure ne sont pas comparables à celles de H01.
+- Décision : aucune à ce stade. La comparaison des deux méthodes et le choix final sont dans H03.
+
+## H03 · Comparaison des méthodes et configuration retenue
+
+- Question : laquelle des deux méthodes trouve la meilleure configuration, et le meilleur essai de chacune tient-il sur 3 graines avec le budget complet ?
+- Méthode : les deux recherches (H01, H02) sont comparées à budget égal, 32 essais chacune. Puis le meilleur essai de chaque méthode, t11 (aléatoire) et g5_02 (génétique), est réentraîné tel quel sur 3 graines, jusqu'à 80 époques avec l'arrêt anticipé de la référence ; la référence est réentraînée au même budget comme témoin. La graine 1 de t11 et de g5_02 reprend exactement l'essai, prolongé.
+- Commandes : `python3 -m tools.hpo.plot experiments/hpo_space.toml runs/hpo_random runs/hpo_genetic --prefix h03` ; `python3 -m tools.bench.run experiments/h03_final.toml --workers 4 --backend cupy`
+- Run : `runs/h03_final/` (9 runs)
+- Figures : `docs/figures/h03_compare.png`, `docs/figures/h03_curves.png`, `docs/figures/h03_confusion.png`, `docs/figures/h03_bars.png`
+- Poste : NVIDIA RTX 3080 (D21), 4 runs à la fois, 1 h 25.
+
+| Méthode | Essais | Meilleure exactitude val (%) | Meilleur essai | Trouvé à | Moyenne des 5 meilleurs (%) | Médiane (%) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| hpo_random | 32 | 96,21 | t11 | essai 11 | 95,93 | 94,59 |
+| hpo_genetic | 32 | 96,14 | g5_02 | essai 26 | 96,07 | 95,51 |
+
+![Meilleure exactitude selon le nombre d'essais, pour les deux méthodes](figures/h03_compare.png)
+
+| Variante | Runs | Exactitude val (%) | F1 macro val (%) | F1 Checkmate White (%) | F1 Checkmate Black (%) | Écart train - val (points) | Époques | s / époque | Paramètres |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| g5_02 | 3 | 96,45 ± 0,10 | 95,51 ± 0,12 | 94,11 ± 0,14 | 94,48 ± 0,11 | 0,98 ± 0,07 | 29,7 | 82,2 | 1 063 203 |
+| reference | 3 | 95,14 ± 0,14 | 93,97 ± 0,16 | 92,29 ± 0,02 | 92,86 ± 0,28 | 1,66 ± 0,24 | 41,3 | 26,7 | 525 827 |
+| t11 | 3 | 96,52 ± 0,20 | 95,58 ± 0,23 | 94,21 ± 0,34 | 94,54 ± 0,18 | 1,30 ± 0,25 | 29,3 | 87,2 | 1 847 747 |
+
+| Variante | Exactitude val 10_pieces (%) | Exactitude val 20_pieces (%) | Exactitude val many_pieces (%) |
+| --- | ---: | ---: | ---: |
+| g5_02 | 97,44 ± 0,09 | 96,03 ± 0,08 | 96,03 ± 0,15 |
+| reference | 96,68 ± 0,17 | 94,47 ± 0,12 | 94,50 ± 0,20 |
+| t11 | 97,61 ± 0,18 | 96,09 ± 0,25 | 96,00 ± 0,20 |
+
+![Courbes d'apprentissage des 9 runs](figures/h03_curves.png)
+
+![Matrice de confusion du meilleur run](figures/h03_confusion.png)
+
+![Scores de validation](figures/h03_bars.png)
+
+- Lecture : à budget égal, les deux méthodes trouvent le même niveau (96,21 et 96,14 %, un écart sous le bruit d'une graine). L'algorithme génétique concentre ses essais sur une bonne région (médiane de 95,51 % contre 94,59 %), mais son meilleur score vient pour l'essentiel de sa population de départ, tirée au hasard, et il coûte 2 h 30 au lieu de 1 h 40 : sur cet espace de 7 paramètres, la recherche aléatoire suffit. Avec le budget complet, les deux configurations trouvées gagnent 1,3 à 1,4 point sur la référence (96,52 ± 0,20 % pour t11, 96,45 ± 0,10 % pour g5_02, contre 95,14 ± 0,14 %), sur chaque classe et chaque tranche de nombre de pièces ; prolonger l'entraînement ajoute 0,2 à 0,3 point aux essais à 20 époques (graine 1 : 96,48 % contre 96,21 % pour t11, 96,33 % contre 96,14 % pour g5_02). La référence, elle, ne profite pas du plafond de 80 époques : l'arrêt anticipé la coupe entre 36 et 48 époques, au même score qu'en E09. Les deux configurations sont à égalité (0,07 point, sous l'écart type) ; g5_02 a 43 % de paramètres en moins (fichier de 4,3 Mo contre 7,4 Mo), l'écart type le plus faible et le plus petit écart entre entraînement et validation (0,98 point contre 1,30). Les erreurs restantes sont surtout des confusions entre échec et mat : dans le meilleur run (t11, graine 3), 1 777 des 2 335 erreurs de validation (76 %) confondent un échec et un mat de la même couleur, alors que 98,6 % des plateaux sans échec sont bien reconnus. Le réseau voit l'échec ; ce qui reste dur, c'est de savoir si le roi peut en sortir.
+- Décision : `configs/final.conf` reprend g5_02, le plus petit réseau à score égal (D27). Porte de la Partie 7 : les deux conditions prévues sont réunies (les mats restent la principale source d'erreur, et passer de 1,06 à 1,85 million de paramètres n'apporte plus rien), mais la Partie 7 n'est pas lancée (D28).

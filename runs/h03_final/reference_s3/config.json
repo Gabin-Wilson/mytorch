@@ -1,0 +1,58 @@
+{
+  "network": {
+    "input": 768,
+    "layers": [
+      {
+        "type": "dense",
+        "units": 512,
+        "activation": "elu"
+      },
+      {
+        "type": "dropout",
+        "rate": 0.2
+      },
+      {
+        "type": "dense",
+        "units": 256,
+        "activation": "elu"
+      },
+      {
+        "type": "dense",
+        "units": 3
+      }
+    ]
+  },
+  "training": {
+    "epochs": 80,
+    "batch_size": 256,
+    "seed": 3,
+    "val_ratio": 0.1,
+    "loss": {
+      "type": "softmax_cross_entropy",
+      "class_weights": "none"
+    },
+    "optimizer": {
+      "type": "adam",
+      "lr": 0.001,
+      "weight_decay": 0.0
+    },
+    "schedule": {
+      "type": "plateau"
+    },
+    "early_stopping": {
+      "monitor": "val_loss",
+      "patience": 5,
+      "min_delta": 0.0001,
+      "restore_best": true
+    }
+  },
+  "metadata": {
+    "encoder": "canonical768",
+    "labels": "canonical3",
+    "augment": [
+      "mirror"
+    ],
+    "resample": "none",
+    "mc_samples": 0
+  }
+}
