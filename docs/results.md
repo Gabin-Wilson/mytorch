@@ -32,6 +32,7 @@ Chaque changement qui touche aux données, à l'encodage ou à l'entraînement e
 | H01 | Recherche aléatoire d'hyperparamètres | aucune décision (voir H03) |
 | H02 | Algorithme génétique | aucune décision (voir H03) |
 | H03 | Comparaison des méthodes et configuration retenue | D27, D28 |
+| F01 | Réseau final et évaluation sur le test | aucune nouvelle décision (réseau livré de D27) |
 
 Préfixes : R (données), E (expériences), B (performance de calcul), H (recherche d'hyperparamètres), F (réseau final).
 
@@ -762,3 +763,35 @@ Les 10 meilleurs essais :
 
 - Lecture : à budget égal, les deux méthodes trouvent le même niveau (96,21 et 96,14 %, un écart sous le bruit d'une graine). L'algorithme génétique concentre ses essais sur une bonne région (médiane de 95,51 % contre 94,59 %), mais son meilleur score vient pour l'essentiel de sa population de départ, tirée au hasard, et il coûte 2 h 30 au lieu de 1 h 40 : sur cet espace de 7 paramètres, la recherche aléatoire suffit. Avec le budget complet, les deux configurations trouvées gagnent 1,3 à 1,4 point sur la référence (96,52 ± 0,20 % pour t11, 96,45 ± 0,10 % pour g5_02, contre 95,14 ± 0,14 %), sur chaque classe et chaque tranche de nombre de pièces ; prolonger l'entraînement ajoute 0,2 à 0,3 point aux essais à 20 époques (graine 1 : 96,48 % contre 96,21 % pour t11, 96,33 % contre 96,14 % pour g5_02). La référence, elle, ne profite pas du plafond de 80 époques : l'arrêt anticipé la coupe entre 36 et 48 époques, au même score qu'en E09. Les deux configurations sont à égalité (0,07 point, sous l'écart type) ; g5_02 a 43 % de paramètres en moins (fichier de 4,3 Mo contre 7,4 Mo), l'écart type le plus faible et le plus petit écart entre entraînement et validation (0,98 point contre 1,30). Les erreurs restantes sont surtout des confusions entre échec et mat : dans le meilleur run (t11, graine 3), 1 777 des 2 335 erreurs de validation (76 %) confondent un échec et un mat de la même couleur, alors que 98,6 % des plateaux sans échec sont bien reconnus. Le réseau voit l'échec ; ce qui reste dur, c'est de savoir si le roi peut en sortir.
 - Décision : `configs/final.conf` reprend g5_02, le plus petit réseau à score égal (D27). Porte de la Partie 7 : les deux conditions prévues sont réunies (les mats restent la principale source d'erreur, et passer de 1,06 à 1,85 million de paramètres n'apporte plus rien), mais la Partie 7 n'est pas lancée (D28).
+
+## F01 · Réseau final
+
+- Question : la configuration retenue tient-elle sur le test, et quel réseau livrer ?
+- Configuration : `configs/final.conf` (D27), essai g5_02 de H02 (768 -> 480 elu -> dropout 0,18 -> 480 elu -> 480 elu -> 480 elu -> 3, Adam à 0,0022 avec une décroissance des poids de 3e-6, lots de 128, plateau, arrêt anticipé, miroir, jusqu'à 80 époques), sur tout le train
+- Variantes : final ; 3 graines ; évaluée sur val et sur test (jalon)
+- Commande : `python3 -m tools.bench.run experiments/f01_final.toml --workers 3 --backend cupy`
+- Run : `runs/f01_final/`
+- Figures : `docs/figures/f01_curves.png`, `docs/figures/f01_confusion.png`, `docs/figures/f01_bars.png`
+- Poste : NVIDIA RTX 3080 (D21), 3 runs à la fois, 46 min.
+
+| Variante | Runs | Exactitude val (%) | F1 macro val (%) | F1 Checkmate White (%) | F1 Checkmate Black (%) | Écart train - val (points) | Époques | s / époque | Paramètres |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| final | 3 | 96,45 ± 0,10 | 95,51 ± 0,12 | 94,11 ± 0,14 | 94,48 ± 0,11 | 0,98 ± 0,07 | 29,7 | 84,6 | 1 063 203 |
+
+| Variante | Exactitude val 10_pieces (%) | Exactitude val 20_pieces (%) | Exactitude val many_pieces (%) |
+| --- | ---: | ---: | ---: |
+| final | 97,44 ± 0,09 | 96,03 ± 0,08 | 96,03 ± 0,15 |
+
+| Variante | Exactitude test (%) | F1 macro test (%) | Exactitude test 10_pieces (%) | Exactitude test 20_pieces (%) | Exactitude test many_pieces (%) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| final | 96,40 ± 0,06 | 95,45 ± 0,07 | 97,48 ± 0,09 | 96,07 ± 0,12 | 95,74 ± 0,04 |
+
+![Courbes d'apprentissage des 3 graines](figures/f01_curves.png)
+
+![Matrice de confusion du run livré en validation](figures/f01_confusion.png)
+
+![Scores de validation](figures/f01_bars.png)
+
+- Lecture : les 3 runs refont exactement ceux de g5_02 dans H03 : mêmes configs résolues, mêmes historiques et mêmes métriques de validation, seules les durées changent. Le test confirme la validation : 96,40 ± 0,06 % contre 96,45 ± 0,10 %, soit 0,05 point d'écart (entre - 0,02 et + 0,13 point selon la graine), et chaque tranche de nombre de pièces est à 0,3 point au plus de sa validation. Les choix faits sur la validation depuis E01 ne sont donc pas sur-ajustés à elle. Depuis E01, le test gagne 10,8 points (85,58 % à 96,40 %) et le F1 macro 11,8 points (83,70 % à 95,45 %). Les erreurs gardent la forme vue en H03 : sur le test, le run livré fait 2 528 erreurs, dont 1 909 (75,5 %) confondent un échec et un mat de la même couleur ; aucune ne se trompe de couleur, et 98,5 % des plateaux sans échec sont bien reconnus. L'arrêt anticipé coupe les runs à 28 ou 33 époques, loin du plafond de 80.
+- Livraison : le run de la graine 2 (meilleure exactitude de validation, 96,52 %, test 96,47 %) est copié en `my_torch_network.nn` (4,3 Mo). Évalué avec numpy seul par `my_torch_analyzer --predict`, il retrouve les 96,52 % calculés sur GPU (69 063 plateaux de validation sur 71 554). Sur les 5 plateaux du sujet, il donne la sortie de l'exemple `full`, et `make check-dump` le charge et prédit dans l'image Epitech.
+- Décision : aucune nouvelle décision ; c'est le réseau livré de D27.

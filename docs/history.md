@@ -417,6 +417,10 @@
 ### 8.01 · L.BA
 
 - `experiments/f01_final.toml` : configuration finale (D27) sur tout le train, 3 graines, notée sur la validation et sur le test ; configs résolues identiques à celles des runs g5_02 de H03 (écart : fichier en plus, run nommé `runs/f01_final/` au lieu de `runs/final/` pour suivre les autres runs et donner le préfixe `f01` aux figures)
+- `runs/f01_final/` : 3 runs, sur GPU ; configs, historiques et métriques de validation identiques à ceux des runs g5_02 de H03
+- `my_torch_network.nn` : run de la graine 2 (96,52 % en validation, 96,47 % en test, 4,3 Mo, entraîné sur GPU, mêmes 96,52 % avec numpy seul) ; sortie de l'exemple `full` du sujet sur ses 5 plateaux, `make check-dump` vert dans l'image Epitech (Python 3.14, numpy 2.3.5)
+- `docs/figures/f01_curves.png`, `docs/figures/f01_confusion.png`, `docs/figures/f01_bars.png` : courbes, confusion du run livré, scores
+- `docs/results.md` : F01 (96,45 ± 0,10 % en validation, 96,40 ± 0,06 % en test), index
 
 ### 8.02 · L.BA
 
