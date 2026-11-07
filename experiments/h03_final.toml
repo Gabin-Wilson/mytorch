@@ -1,0 +1,39 @@
+# H03 (6.04): the best trial of each search, trained again with the full budget (up to 80 epochs,
+# 3 seeds), against the reference trained with the same budget. Values are copied as is from the
+# config.json of each trial, so that seed 1 starts exactly like the trial. The slowest variants
+# (batch of 128) come first so that the 4 workers stay busy until the end.
+
+[experiment]
+id = "h03_final"
+base = "configs/reference.conf"
+seeds = [1, 2, 3]
+
+# Random search, trial t11 (runs/hpo_random/t11_s1).
+[variants.t11]
+training.epochs = 80
+training.batch_size = 128
+training.optimizer = { type = "adam", lr = 0.0011646277728979422, weight_decay = 3e-06 }
+network.layers = [
+  { type = "dense", units = 832, activation = "elu" },
+  { type = "dropout", rate = 0.26296112892497414 },
+  { type = "dense", units = 768, activation = "elu" },
+  { type = "dense", units = 736, activation = "elu" },
+  { type = "dense", units = 3 },
+]
+
+# Genetic algorithm, trial g5_02 (runs/hpo_genetic/g5_02_s1).
+[variants.g5_02]
+training.epochs = 80
+training.batch_size = 128
+training.optimizer = { type = "adam", lr = 0.002209706080014197, weight_decay = 3e-06 }
+network.layers = [
+  { type = "dense", units = 480, activation = "elu" },
+  { type = "dropout", rate = 0.1819225220126195 },
+  { type = "dense", units = 480, activation = "elu" },
+  { type = "dense", units = 480, activation = "elu" },
+  { type = "dense", units = 480, activation = "elu" },
+  { type = "dense", units = 3 },
+]
+
+[variants.reference]
+training.epochs = 80

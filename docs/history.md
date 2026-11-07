@@ -373,3 +373,43 @@
 - `docs/results.md` : E10 (pas de gain à la prédiction, incertitude qui signale les erreurs)
 - `README.md` : commande `tools.bench.mc`
 - Source : Gal et Ghahramani (2016), "Dropout as a Bayesian approximation"
+
+### 6.01 · G.WI
+
+- `tools/hpo/__init__.py`
+- `tools/hpo/space.py` : paramètres uniformes (avec ou sans pas), log-uniformes et catégoriels, tirage et projection dans les bornes, gabarit MLP (profondeur, largeur de la première couche, rétrécissement de couche en couche avec un plancher, dropout après la première couche), config d'un essai construite à partir de la référence
+- `tools/hpo/trial.py` : lecture d'un fichier de recherche, `run_trial` (un essai est un run de `tools.bench.run`, budget borné, noté en validation), `Runner` (essais en parallèle, journal `trials.jsonl`, reprise d'une recherche interrompue), tableau markdown des essais, ligne de commande commune aux deux méthodes (écart : contrat de `run_trial` étendu par les arguments nommés `search`, `name`, `runs_dir`, `backend_name`, `splits_dir` et `cache_dir`)
+- `experiments/hpo_space.toml` : espace de D26, gabarit retenu, budget d'un essai (tout le train, 20 époques au plus, même graine d'entraînement pour tous), 32 essais par méthode, réglages des deux méthodes
+- `tests/tools/test_space.py` : distributions des tirages, grille, projection, reproductibilité, largeurs du gabarit, référence comprise dans l'espace, espaces invalides
+- `tests/tools/test_trial.py` : essai réel sur un petit split, reprise du journal, parallèle identique au séquentiel, fichier du dépôt conforme à D26 (écart : fichier en plus)
+- Source : Bergstra et Bengio (2012), "Random search for hyper-parameter optimization" (tirage logarithmique des grandeurs d'échelle)
+
+### 6.02 · G.WI
+
+- `tools/hpo/random_search.py` : essais tirés d'avance avec leur graine, puis entraînés en parallèle
+- `tools/hpo/plot.py` : exactitude de chaque essai et meilleure jusqu'ici, exactitude selon chaque paramètre avec corrélation de rang, comparaison des méthodes, tableaux (écart : fichier en plus)
+- `tests/tools/test_random_search.py` : tirage reproductible, entraînement puis reprise sans réentraîner, corrélation de rang, figures et tableaux (écart : fichier en plus)
+- `runs/hpo_random/` : 32 essais, sur GPU
+- `docs/figures/h01_progress.png`, `docs/figures/h01_importance.png` : exactitude de chaque essai, exactitude selon chaque paramètre
+- `docs/results.md` : H01 (meilleur essai 832-768-736, 96,21 % en validation en 20 époques)
+- `README.md` : commandes `tools.hpo.random_search`, `tools.hpo.genetic` et `tools.hpo.plot` (écart)
+- Source : Bergstra et Bengio (2012) ; Spearman (1904), "The proof and measurement of association between two things" (corrélation de rang)
+
+### 6.03 · G.WI
+
+- `tools/hpo/genetic.py` : population tirée au hasard, sélection par tournoi, croisement uniforme, mutation adaptée à chaque type de paramètre (pas sur la grille, échelle logarithmique, autre choix), élitisme, enfants toujours nouveaux, nombre de générations déduit du budget pour qu'il soit le même que celui de la recherche aléatoire
+- `tests/tools/test_genetic.py` : réglages invalides et budget inégal refusés, tournoi, croisement, mutations dans les bornes, taux de mutation, nouveauté des enfants, élitisme, générations conformes au budget, reprise du journal sans réentraîner
+- `runs/hpo_genetic/` : 32 essais (8 puis 6 générations de 4 enfants), sur GPU
+- `docs/figures/h02_progress.png`, `docs/figures/h02_importance.png` : exactitude de chaque essai par génération, exactitude selon chaque paramètre
+- `docs/results.md` : H02 (meilleur essai 4 x 480, 96,14 % en validation en 20 époques, au niveau de la recherche aléatoire)
+- Source : Goldberg (1989), "Genetic Algorithms in Search, Optimization, and Machine Learning" (sélection par tournoi, élitisme) ; Syswerda (1989), "Uniform crossover in genetic algorithms"
+
+### 6.04 · G.WI
+
+- `docs/figures/h03_compare.png` : meilleure exactitude selon le nombre d'essais, recherche aléatoire contre algorithme génétique
+- `experiments/h03_final.toml` : meilleur essai de chaque méthode (t11 et g5_02) réentraîné tel quel sur 3 graines, jusqu'à 80 époques, avec la référence au même budget comme témoin (écart : fichier en plus, deux configurations au lieu d'une, les deux meilleurs essais étant à égalité)
+- `runs/h03_final/` : 9 runs, sur GPU (écart : dossier en plus)
+- `docs/figures/h03_curves.png`, `docs/figures/h03_confusion.png`, `docs/figures/h03_bars.png` : courbes, confusion du meilleur run, scores
+- `docs/results.md` : H03 (96,45 ± 0,10 % pour g5_02 et 96,52 ± 0,20 % pour t11 contre 95,14 ± 0,14 % pour la référence ; les trois quarts des erreurs restantes confondent échec et mat), index H01 à H03
+- `configs/final.conf` : configuration de g5_02 (4 couches de 480, lots de 128, jusqu'à 80 époques)
+- `docs/decisions.md` : D27 (configuration finale), D28 (Partie 7 non lancée)

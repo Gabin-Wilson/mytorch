@@ -160,3 +160,17 @@ Décisions de l'équipe, qui priment sur le reste de la documentation. Une entr�
 - Pourquoi : une seule couche cachée perd 6 points et plus de 1,2 million de paramètres n'apporte rien de mesurable (E09) ; les taux de 0,001 à 0,003 sont au même niveau (E05c) ; les lots de 128 à 512 aussi (E05a) ; une décroissance de 1e-4 freine l'apprentissage sur tout le train (E07c) ; la référence atteint le plafond de 40 époques avec le miroir (E08, E09).
 - Preuve : E05a, E05c, E07c, E08, E09.
 - Conséquence : `experiments/hpo_space.toml` (6.01) reprend ces bornes.
+
+## D27 · Configuration finale : 4 couches de 480
+
+- Décision : `configs/final.conf` reprend l'essai g5_02 de l'algorithme génétique : 4 couches cachées elu de 480 neurones, dropout de 0,18 après la première, Adam à 0,0022 avec une décroissance des poids de 3e-6, lots de 128, jusqu'à 80 époques avec l'arrêt anticipé. Le reste ne change pas (plateau vu du camp qui a le trait, miroir, calendrier plateau). C'est la configuration du réseau final (8.01).
+- Pourquoi : sur 3 graines, elle fait 96,45 ± 0,10 % en validation, contre 95,14 ± 0,14 % pour la référence au même budget. Le meilleur essai de la recherche aléatoire, t11 (96,52 ± 0,20 %), est à égalité dans le bruit avec 1,85 million de paramètres au lieu de 1,06 : à score égal, le plus petit réseau, comme en E09.
+- Preuve : H01, H02, H03.
+- Conséquence : `configs/reference.conf` ne change pas : il reste la base des expériences E01 à E10 et le témoin de H03.
+
+## D28 · Pas de convolutions : la Partie 7 n'est pas lancée
+
+- Décision : le réseau final reste un MLP (D11), et le projet passe directement à la finalisation (Partie 8).
+- Pourquoi : les deux conditions prévues pour ouvrir la Partie 7 sont réunies : les trois quarts des erreurs restantes confondent un échec et un mat de la même couleur, et passer de 1,06 à 1,85 million de paramètres n'apporte plus rien (H03). Mais la configuration retenue gagne déjà 1,3 point sur la référence, et une convolution demande une couche et un encodeur nouveaux et des entraînements bien plus lents en numpy (D11), pour un gain incertain. Le temps restant va à la finalisation.
+- Preuve : H03.
+- Conséquence : la Partie 8 part de `configs/final.conf` (D27).
