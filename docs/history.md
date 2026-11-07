@@ -413,3 +413,17 @@
 - `docs/results.md` : H03 (96,45 ± 0,10 % pour g5_02 et 96,52 ± 0,20 % pour t11 contre 95,14 ± 0,14 % pour la référence ; les trois quarts des erreurs restantes confondent échec et mat), index H01 à H03
 - `configs/final.conf` : configuration de g5_02 (4 couches de 480, lots de 128, jusqu'à 80 époques)
 - `docs/decisions.md` : D27 (configuration finale), D28 (Partie 7 non lancée)
+
+### 8.01 · L.BA
+
+- `experiments/f01_final.toml` : configuration finale (D27) sur tout le train, 3 graines, notée sur la validation et sur le test ; configs résolues identiques à celles des runs g5_02 de H03 (écart : fichier en plus, run nommé `runs/f01_final/` au lieu de `runs/final/` pour suivre les autres runs et donner le préfixe `f01` aux figures)
+
+### 8.02 · L.BA
+
+- `README.md` : installation, usage, réseau livré (configuration finale), reproduction de A à Z avec `experiments/f01_final.toml`, résumé des benchmarks avec figures, liens vers les nouveaux documents
+- `docs/architecture.md` : couches du dépôt et règles d'import, module, registres, analyzer, flux, données et expériences, moteur GPU
+- `docs/formats.md` : formats `.conf`, `.nn` et du fichier de positions, générateur
+
+### 8.03 · L.BA
+
+- `docs/defense.md` : chaque réglage du réseau final relié à son expérience ou sa décision, méthodes d'analyse et d'optimisation, démonstration sur CPU (générer, entraîner, prédire, erreurs, courbes, dump), questions probables

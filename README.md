@@ -4,6 +4,14 @@ Projet Epitech "A Clash of Kings" en deux parties :
 - `my_torch` : un module de réseau de neurones écrit à la main en Python et numpy, sans bibliothèque de réseau de neurones ;
 - `my_torch_analyzer` : un exécutable qui classe des positions d'échecs (notation FEN) en `Nothing`, `Check White`, `Check Black`, `Checkmate White` ou `Checkmate Black`.
 
+## Installation
+
+- Pour utiliser les programmes : Python 3.12 ou plus récent, numpy 2.3.5 (`pip install -r requirements.txt`) et `make`. C'est ce que fournit l'image de correction `epitechcontent/epitest-docker` (Python 3.14).
+- Pour développer, tester et refaire les expériences : `make venv` crée `.venv` avec `requirements-dev.txt` (numpy, matplotlib, python-chess, pytest, ruff).
+- Pour entraîner sur GPU (optionnel, NVIDIA, CUDA 13) : `.venv/bin/python -m pip install -r requirements-gpu.txt` installe CuPy. L'analyzer et le réseau livré n'en ont jamais besoin.
+
+Puis `make` produit `my_torch_analyzer` et `my_torch_generator` à la racine.
+
 ## Usage
 
 ```
@@ -11,7 +19,62 @@ Projet Epitech "A Clash of Kings" en deux parties :
 ./my_torch_generator config_file_1 nb_1 [config_file_2 nb_2...]
 ```
 
-Le réseau pré-entraîné livré est `my_torch_network.nn` : le meilleur run de l'expérience E08 (variante `mirror`, graine 1 : MLP 768 -> 512 elu -> dropout 0,2 -> 256 elu -> 3, plateau vu du camp qui a le trait, train doublé par symétrie ; 95,2 % d'exactitude en validation sur les 5 libellés complets, voir `docs/results.md`). Il a été entraîné sur GPU, mais se charge et prédit avec numpy seul. Pour le refaire : `make data`, puis `pip install -r requirements-gpu.txt` et `python3 -m tools.bench.run experiments/e08_symmetry.toml --workers 4 --backend cupy`, puis copier `runs/e08_symmetry/mirror_s1/model.nn` (sans `--backend`, le même entraînement tourne sur CPU, environ 3 fois plus lentement, et ses poids peuvent différer au dernier chiffre, D21). Sans `--predict` ni `--train`, l'analyzer prédit. Toute erreur écrit un message sur la sortie d'erreur et sort avec le code 84.
+- `--predict` écrit un libellé par position de CHESSFILE, dans l'ordre, avec le réseau LOADFILE. Sans `--predict` ni `--train`, l'analyzer prédit aussi.
+- `--train` entraîne LOADFILE sur les positions étiquetées de CHESSFILE avec la config contenue dans le réseau, puis l'enregistre dans SAVEFILE, ou dans LOADFILE sans `--save`.
+- Le générateur crée des réseaux vierges à partir de configs (`docs/formats.md`).
+- Toute erreur écrit un message sur la sortie d'erreur et sort avec le code 84.
+
+```
+./my_torch_generator configs/baseline.conf 1
+./my_torch_analyzer --train --save trained.nn baseline_1.nn positions.txt
+./my_torch_analyzer --predict my_torch_network.nn positions.txt
+```
+
+## Réseau livré
+
+`my_torch_network.nn` est le meilleur run en validation de l'entraînement final F01, avec la configuration `configs/final.conf` (D27) :
+
+- MLP 768 -> 480 elu -> dropout 0,18 -> 480 elu -> 480 elu -> 480 elu -> 3, soit 1 063 203 paramètres (4,3 Mo) ;
+- entrée : le plateau vu du camp qui a le trait (`canonical768`), sortie : `Nothing`, `Check` ou `Checkmate`, la couleur étant celle du camp qui n'a pas le trait (`canonical3`) ; l'analyzer écrit toujours les 5 libellés complets ;
+- entraînement : Adam (0,0022, décroissance des poids de 3e-6), lots de 128, calendrier plateau, arrêt anticipé sur la perte de validation, train doublé par symétrie a-h ;
+- 96,45 ± 0,10 % d'exactitude en validation sur les 5 libellés complets, sur 3 graines (H03) ; le score sur le jeu de test, mesuré une seule fois, est dans l'entrée F01 de `docs/results.md`.
+
+Il a été entraîné sur GPU, mais se charge et prédit avec numpy seul.
+
+## Reproduire le réseau livré de A à Z
+
+1. `make venv`, puis `make data` : extrait le dataset (723 019 lignes, sha256 vérifiés) et écrit le découpage figé dans `data/splits/`.
+2. Optionnel : `.venv/bin/python -m pip install -r requirements-gpu.txt` pour CuPy.
+3. `.venv/bin/python -m tools.bench.run experiments/f01_final.toml --workers 3 --backend cupy` : 3 graines de `configs/final.conf`, notées sur la validation et sur le test. Environ 45 minutes par run sur une RTX 3080 ; sans `--backend`, le même entraînement tourne sur CPU, environ 3,4 fois plus lentement (B02), et ses poids peuvent différer au dernier chiffre (D21). Les configs résolues sont celles des runs g5_02 de H03, donc la validation doit retrouver 96,45 ± 0,10 %.
+4. `.venv/bin/python -m tools.bench.report runs/f01_final` : tableaux de l'entrée F01 ; `.venv/bin/python -m tools.bench.plot runs/f01_final` : `docs/figures/f01_curves.png`, `f01_confusion.png` et `f01_bars.png`.
+5. Copier le `model.nn` du run qui a la meilleure exactitude de validation (`val.accuracy` dans `metrics.json`) : `cp runs/f01_final/final_s<graine>/model.nn my_torch_network.nn`.
+6. `make re`, puis `make check-dump` : le réseau se charge et prédit dans l'image de correction.
+
+Toutes les expériences qui justifient cette configuration se rejouent de la même façon : la commande de chacune est dans son entrée de `docs/results.md`.
+
+## Résumé des benchmarks
+
+Exactitude en validation sur les 5 libellés complets, moyenne sur 3 graines, sur le même découpage figé. Le détail, les tableaux et les lectures sont dans `docs/results.md`, et le lien entre chaque réglage du réseau final et sa preuve dans `docs/defense.md`.
+
+- E01, référence MLP 512/256 relu : 85,88 ± 0,08 % (85,58 ± 0,05 % en test).
+- E02, plateau vu du camp qui a le trait et 3 états : 91,36 ± 0,09 % (+ 5,5 points).
+- E03, initialisation des poids : aucun gain net, He normale conservée.
+- E04, activation elu : 92,39 ± 0,25 % (+ 1,0 point), elu surapprend moins vite que relu.
+- E05, lots, optimiseur, taux et calendrier : Adam, lots de 256 et plateau conservés ; Adam devance momentum de 4,7 points et sgd seul de près de 15.
+- E06 et E07, déséquilibre et régularisation : gains sur un quart du train, qui disparaissent sur tout le train (E07c).
+- E08, augmentation par miroir a-h : 95,13 ± 0,13 % (+ 2,7 points).
+- E09, capacité : deux couches cachées suffisent, rien de mesurable au-delà de 1,2 million de paramètres.
+- E10, MC dropout : aucun gain d'exactitude, mais l'écart entre les passes signale bien les erreurs.
+- H01 à H03, recherche aléatoire contre algorithme génétique (32 essais chacun) : même niveau ; la configuration retenue fait 96,45 ± 0,10 %, contre 95,14 ± 0,14 % pour la référence au même budget.
+- B01 et B02, calcul : 6 entraînements en parallèle vont 4,4 fois plus vite que l'un après l'autre ; le GPU va 3,4 fois plus vite par époque, avec les mêmes scores.
+
+![Meilleure exactitude selon le nombre d'essais, recherche aléatoire contre algorithme génétique](docs/figures/h03_compare.png)
+
+![Courbes d'apprentissage de la configuration retenue, de l'autre finaliste et de la référence](docs/figures/h03_curves.png)
+
+![Matrice de confusion du meilleur run de H03 en validation](docs/figures/h03_confusion.png)
+
+Les erreurs restantes sont surtout des confusions entre un échec et un mat de la même couleur : le réseau reconnaît l'échec, mais savoir si le roi peut en sortir reste le plus difficile (H03).
 
 ## Commandes
 
@@ -49,6 +112,9 @@ Les commandes sont listées ici au fur et à mesure qu'elles existent.
 | Document | Contenu |
 | --- | --- |
 | `docs/roadmap.md` | étapes du projet |
+| `docs/architecture.md` | organisation du code, du module et de l'analyzer, flux de génération, d'entraînement et de prédiction |
+| `docs/formats.md` | formats `.conf`, `.nn` et du fichier de positions |
 | `docs/decisions.md` | choix techniques et leur justification |
 | `docs/results.md` | benchmarks et mesures qui justifient les choix |
+| `docs/defense.md` | soutenance : chaque réglage du réseau final relié à sa preuve, démonstration |
 | `docs/history.md` | journal des tâches réalisées |
