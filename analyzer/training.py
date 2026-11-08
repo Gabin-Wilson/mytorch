@@ -70,8 +70,10 @@ def train_network(
     train: Dataset,
     val: Dataset | None,
     callbacks: Sequence[Callback] = (),
+    checkpoint: Path | None = None,
 ) -> tuple[Network, History]:
-    return loaded.network, fit(loaded.network, train, val, loaded.training, callbacks)
+    network = loaded.network
+    return network, fit(network, train, val, loaded.training, callbacks, checkpoint)
 
 
 def progress(epochs: int) -> Callback:

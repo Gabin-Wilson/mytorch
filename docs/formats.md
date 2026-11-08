@@ -4,7 +4,7 @@ Trois formats de fichiers : la config d'un réseau (`.conf`), le réseau lui-mê
 
 ## Config `.conf`
 
-Un fichier TOML, lu par `tomllib` (bibliothèque standard), qui accepte les commentaires. Il a trois sections : `[network]` et `[training]` sont obligatoires, `[metadata]` est facultative. Toute autre section est refusée. Exemples : `configs/baseline.conf` (point de départ), `configs/reference.conf` (référence des expériences), `configs/final.conf` (réseau final).
+Un fichier TOML, lu par `tomllib` (bibliothèque standard), qui accepte les commentaires. Il a trois sections : `[network]` et `[training]` sont obligatoires, `[metadata]` est facultative. Toute autre section est refusée. Exemples : `configs/baseline.conf` (point de départ du générateur), `configs/e01_reference.conf` (référence de E01, figée), `configs/reference.conf` (référence des expériences E02 à E10), `configs/f01_final.conf` (configuration finale de D27, figée, base de F01 et E11), `configs/final.conf` (réseau livré : D27 avec le lissage des libellés de D29).
 
 ### `[network]`
 
@@ -26,7 +26,8 @@ Un fichier TOML, lu par `tomllib` (bibliothèque standard), qui accepte les comm
 - `val_ratio` (0,1 par défaut) : part de CHESSFILE gardée pour la validation dans `--train`, tirée par libellé.
 - `loss` (`softmax_cross_entropy` par défaut) :
   - `softmax_cross_entropy` : `class_weights` vaut `"none"`, `"balanced"` (poids inverses de la fréquence, calculés sur le train) ou une liste d'un poids par classe ; `label_smoothing` de 0 à 1 exclu ;
-  - `mse` : erreur quadratique, sans option.
+  - `mse` : erreur quadratique entre les sorties brutes et la cible one-hot, sans softmax et sans option (`class_weights = "none"` est accepté, comme absent).
+  - Quelle que soit la perte, la perte de validation suivie par l'arrêt anticipé et le calendrier est la log loss des probabilités du softmax.
 - `optimizer` (obligatoire), avec `lr` et `weight_decay` (L2 sur les poids, biais exclus, 0 par défaut) :
   - `sgd` : `momentum` (0 par défaut), `nesterov` (faux par défaut) ;
   - `adam` : `beta1` (0,9), `beta2` (0,999), `eps` (1e-8) ;
@@ -74,13 +75,24 @@ L'en-tête contient sept clés, toutes obligatoires :
 
 Au chargement, le réseau est reconstruit à partir de `network`, puis chaque tenseur est vérifié (nom, forme, position, taille totale des poids) avant d'être lu. Un fichier tronqué, un en-tête invalide ou une autre version sont refusés avec un message clair. L'écriture passe par un fichier temporaire renommé à la fin, donc un fichier interrompu en cours d'écriture ne remplace jamais le précédent. Le format est le même que le réseau ait été entraîné sur CPU ou sur GPU.
 
+## Checkpoint d'entraînement
+
+`tools.bench.run` sauve l'état de chaque run après chaque époque dans `runs/<id>/<variante>_s<graine>/checkpoint.npz` (non versionné, supprimé quand le run est écrit). C'est une archive numpy (`np.savez`, lue sans pickle) :
+
+- `meta` : un texte JSON avec `format` (1), `config` et `network` (la config d'entraînement et le réseau, comparés à la reprise : un checkpoint d'un autre entraînement est refusé), `logs` (les époques faites), `rng` (état du générateur qui mélange les lots), `layers` (état du générateur de chaque couche, celui des masques de dropout), `optimizer_steps` et `stopper` (meilleure valeur, meilleure époque, attente et arrêt de l'arrêt anticipé) ;
+- `weights/<tenseur>` : les poids courants ; `best/<tenseur>` : les meilleurs poids gardés par l'arrêt anticipé ; `optimizer/<tenseur>/<case>` : l'état de l'optimiseur (moments d'Adam).
+
+Le fichier est écrit à côté puis renommé, donc une coupure ne laisse jamais un checkpoint à moitié écrit. Repris, l'entraînement finit au bit près comme s'il n'avait pas été coupé.
+
 ## Fichier de positions (CHESSFILE)
 
 Une position par ligne, en notation FEN, suivie en entraînement de son libellé :
 
 ```
-rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3 Checkmate White
+rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3 Checkmate Black
 ```
+
+- La couleur du libellé est celle du camp qui donne l'échec ou le mat, c'est-à-dire celui qui n'a pas le trait. Ici, les blancs ont le trait et sont mats par la dame noire : `Checkmate Black`. C'est la convention du dataset fourni (R00).
 
 - Le placement et le trait sont obligatoires. Le roque, la prise en passant et les deux compteurs sont facultatifs, mais vérifiés s'ils sont présents ; un champ absent vaut `-`, `-`, `0` et `1`.
 - Le libellé commence au premier mot `Nothing`, `Check`, `Checkmate` ou `Stalemate`, suivi de la couleur pour les deux autres.

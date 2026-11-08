@@ -1,0 +1,15 @@
+# F02 (9.03): the final configuration with label smoothing (D29) on the whole train split, 3 seeds,
+# scored on val and on test (milestone). The resolved configs are the ones of the smoothing runs of
+# E11, so the validation scores should match E11. The best run in validation becomes
+# my_torch_network.nn.
+
+[experiment]
+id = "f02_final"
+base = "configs/final.conf"
+seeds = [1, 2, 3]
+eval_test = true
+train_fraction = 1.0
+max_epochs = 0
+
+[variants.final]
+# empty: configs/final.conf itself

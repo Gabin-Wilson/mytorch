@@ -20,7 +20,8 @@ Le dépôt a quatre couches de code, chacune avec ses dépendances permises. Les
 - `optimizers/` : SGD (momentum, Nesterov), Adam et AdamW, avec décroissance des poids sur les poids et pas sur les biais.
 - `schedules.py` : calendriers du taux d'apprentissage (constant, step, cosine, plateau).
 - `network.py` : `Network` (passe avant, rétropropagation, prédiction par lots, MC dropout) et `build_network`, qui construit les couches à partir d'une spec et d'une graine.
-- `trainer.py` : `TrainConfig` et `fit`, la boucle d'entraînement par mini-lots mélangés, avec validation à chaque époque, calendrier et arrêt anticipé qui restaure les meilleurs poids.
+- `trainer.py` : `TrainConfig` et `fit`, la boucle d'entraînement par mini-lots mélangés, avec validation à chaque époque, calendrier et arrêt anticipé qui restaure les meilleurs poids. Avec un checkpoint, `fit` sauve son état après chaque époque et reprend un fichier existant là où il s'était arrêté.
+- `checkpoint.py` : lecture et écriture du fichier de checkpoint (`docs/formats.md`).
 - `metrics.py` : exactitude, matrice de confusion, précision, rappel et F1 par classe, F1 macro et pondéré.
 - `serialization.py` : `save` et `load` du format `.nn`.
 - `config.py` : lecture et vérification d'une config `.conf`, fusion de configs (utilisée par les expériences).
@@ -36,6 +37,7 @@ Couches, initialiseurs, pertes, optimiseurs, calendriers, encodeurs et schémas 
 
 ## L'analyzer
 
+- `constants.py` : constantes du domaine (nom du programme, codes de sortie, plateau, pièces).
 - `cli.py`, `main.py`, `errors.py` : lecture des arguments, aiguillage vers l'entraînement ou la prédiction, et règle d'erreur unique : toute erreur écrit un message sur la sortie d'erreur et sort avec le code 84.
 - `fen.py`, `chessfile.py` : lecture d'une position FEN et d'un fichier de positions.
 - `encoding/` : encodeurs d'un plateau en vecteur, `onehot769` et `canonical768`.
@@ -53,17 +55,23 @@ L'analyzer ne code rien en dur qui dépende d'un réseau. Il lit dans les `metad
 - **Entraîner** (`--train`) : `load(LOADFILE)` -> encodeur et schéma lus dans `metadata` -> lecture de CHESSFILE (libellés obligatoires) -> découpage stratifié train / validation selon `val_ratio` -> préparation des matrices -> `fit` -> `save` dans SAVEFILE, ou dans LOADFILE sans `--save`.
 - **Prédire** (`--predict`, ou sans mode) : `load` -> lecture de CHESSFILE -> encodage -> prédiction par lots -> décodage en libellé complet avec le plateau (pour `canonical3`, la couleur est celle du camp qui n'a pas le trait) -> une ligne par position sur la sortie standard, dans l'ordre.
 - **Expérimenter** : `make data` -> `tools.bench.run` -> `tools.bench.report` et `tools.bench.plot` -> entrée dans `docs/results.md` -> décision si une variante gagne.
-- **Chercher les hyperparamètres** : `experiments/hpo_space.toml` -> `tools.hpo.random_search` ou `tools.hpo.genetic` -> essais en parallèle -> `runs/hpo_*/trials.jsonl` -> `tools.hpo.plot` -> configuration retenue (`configs/final.conf`).
+- **Chercher les hyperparamètres** : `experiments/hpo_space.toml` -> `tools.hpo.random_search` ou `tools.hpo.genetic` -> essais en parallèle -> `runs/hpo_*/trials.jsonl` -> `tools.hpo.plot` -> configuration retenue (`configs/f01_final.conf`, D27), complétée ensuite par le lissage des libellés mesuré dans E11 (`configs/final.conf`, D29).
 
 ## Données et expériences (`tools/`)
 
 - `tools/data/extract.py` extrait `datasets/dataset.tar.xz` dans `data/raw/` et vérifie le sha256 de chaque fichier.
 - `tools/data/split.py` dédoublonne les positions, puis les découpe une fois pour toutes en 80 % train, 10 % validation et 10 % test, stratifié par libellé et par nombre de pièces, avec une graine fixe. L'empreinte du découpage est recopiée dans chaque run.
 - `tools/data/cache.py` garde les matrices préparées en `.npz` dans `data/cache/`, avec une clé qui dépend du découpage, des métadonnées, de la graine et du code de l'analyzer.
-- Une expérience (`experiments/<id>.toml`) part d'une config de base (`experiment.base`), liste ses graines et ses variantes, et chaque variante ne change que quelques clés de la base. `experiment.eval_test` ajoute l'évaluation sur le test, réservée aux jalons (E01, F01).
-- Chaque run écrit `runs/<id>/<variante>_s<graine>/` : `config.json` (config résolue), `history.json` (courbes par époque), `metrics.json` (scores par classe et par tranche de pièces, temps, paramètres) et `model.nn` (non versionné).
-- `tools/bench/parallel.py` lance plusieurs runs à la fois, un processus et un fil de calcul chacun.
-- `tools/hpo/` : espace de recherche, essai à budget borné noté en validation, recherche aléatoire et algorithme génétique avec le même budget.
+- Une expérience (`experiments/<id>.toml`) part d'une config de base (`experiment.base`), liste ses graines et ses variantes, et chaque variante ne change que quelques clés de la base. `experiment.eval_test` ajoute l'évaluation sur le test, réservée aux jalons (E01, F01, F02).
+- `configs/` : `baseline.conf` (point de départ du générateur), `e01_reference.conf` (référence de E01, figée), `reference.conf` (référence des expériences E02 à E10), `f01_final.conf` (configuration de D27, figée, base de F01 et E11) et `final.conf` (réseau livré, D29). `e01_reference.conf` et `f01_final.conf` sont des copies figées, pour que E01, E02, F01 et E11 se rejouent à l'identique ; `reference.conf`, lui, a avancé avec chaque décision de E02 à E10 (voir « Rejouer une expérience » dans `docs/results.md`).
+- Chaque run écrit `runs/<id>/<variante>_s<graine>/` : `config.json` (config résolue), `history.json` (courbes par époque), `metrics.json` (scores par classe et par tranche de pièces, temps, paramètres) et `model.nn` (non versionné). Pendant l'entraînement, `checkpoint.npz` garde l'état de la dernière époque finie ; il est supprimé quand le run est écrit, et `--resume` reprend les runs interrompus.
+- `tools/bench/run.py` lance chaque variante et chaque graine d'une expérience en passant par le même chemin que `--train` (cache, `train_network`), écrit les runs et gère les checkpoints (`--resume`).
+- `tools/bench/parallel.py` lance plusieurs runs à la fois, un processus et un fil de calcul chacun, et chronomètre le passage à l'échelle (B01).
+- `tools/bench/evaluate.py` note un réseau sur un fichier libellé : rapport global, par classe et par tranche de pièces.
+- `tools/bench/report.py` et `tools/bench/plot.py` produisent les tableaux et les figures d'une expérience à partir de ses runs (guide de lecture en tête de `docs/results.md`).
+- `tools/bench/mc.py` évalue les runs d'une variante en MC dropout et mesure le lien entre incertitude et erreurs (E10).
+- `tools/data/analyze.py` refait l'analyse du dataset (R00) ; `tools/data/check_augment.py` vérifie avec python-chess que chaque augmentation garde un libellé exact.
+- `tools/hpo/` : `space.py` (espace de recherche et gabarit de réseau), `trial.py` (un essai est un run à budget borné, noté en validation, avec journal et reprise), `random_search.py` et `genetic.py` (les deux méthodes, au même budget), `plot.py` (progression, importance des paramètres, comparaison).
 
 ## Moteur GPU optionnel
 

@@ -431,3 +431,42 @@
 ### 8.03 · L.BA
 
 - `docs/defense.md` : chaque réglage du réseau final relié à son expérience ou sa décision, méthodes d'analyse et d'optimisation, démonstration sur CPU (générer, entraîner, prédire, erreurs, courbes, dump), questions probables
+
+### 9.01 · G.WI
+
+- `experiments/e11_loss.toml` : erreur quadratique et lissage des libellés de 0,1 sur la configuration finale de D27, 3 graines, tout le train ; l'entropie croisée seule reprend les runs de F01 (écart : l'id E11, prévu pour les convolutions de 7.02, est repris puisque la Partie 7 n'est pas lancée)
+- `runs/e11_loss/` : 6 runs, sur GPU
+- `docs/figures/e11_curves.png`, `docs/figures/e11_confusion.png`, `docs/figures/e11_bars.png` : courbes, confusion du meilleur run, scores
+- `my_torch/config.py` : `class_weights = "none"` est retiré avant de vérifier la perte, comme à l'entraînement, pour qu'une perte sans poids de classe comme l'erreur quadratique soit acceptée (écart : fichier en plus)
+- `tests/my_torch/test_config.py` : erreur quadratique acceptée avec `class_weights = "none"`, refusée avec `"balanced"` (écart : fichier en plus)
+- `docs/results.md` : E11 (lissage 96,75 ± 0,13 %, erreur quadratique 95,82 ± 0,24 %, contre 96,45 ± 0,10 % pour l'entropie croisée seule), index
+- `docs/decisions.md` : D29 (lissage des libellés de 0,1)
+- `configs/f01_final.conf` : configuration de D27 figée, base de F01 et E11 ; `experiments/f01_final.toml` part de ce fichier, ses configs rejouées sont identiques à celles de `runs/f01_final/` (écart : fichier en plus)
+- `configs/final.conf` : lissage des libellés de 0,1 (D29)
+- `docs/defense.md` : perte et lissage reliés à E11, réglages gardés sans mesure (écart)
+- Source : Szegedy et al. (2016), "Rethinking the Inception Architecture for Computer Vision" (lissage des libellés) ; Golik, Doetsch et Ney (2013), "Cross-entropy vs. squared error training: a theoretical and experimental comparison"
+
+### 9.02 · G.WI
+
+- `my_torch/checkpoint.py` : fichier de checkpoint (archive numpy lue sans pickle, en-tête JSON versionné, écrit à côté puis renommé)
+- `my_torch/trainer.py` : avec un checkpoint, `fit` sauve après chaque époque l'état complet de l'entraînement (poids, meilleurs poids et état de l'arrêt anticipé, état de l'optimiseur, générateurs aléatoires, historique) et reprend un fichier existant ; un checkpoint d'une autre config ou d'un autre réseau est refusé (écart : contrat de `fit` étendu par l'argument nommé `checkpoint`)
+- `my_torch/optimizers/base.py` : lecture et restauration de l'état de l'optimiseur
+- `my_torch/layers/base.py`, `my_torch/layers/dropout.py`, `my_torch/network.py` : état du générateur des masques de dropout
+- `my_torch/defaults.py` : version du format de checkpoint
+- `analyzer/training.py` : `train_network` transmet le checkpoint (écart : contrat étendu)
+- `tools/bench/run.py` : checkpoint dans le dossier de chaque run, supprimé une fois le run écrit ; `--resume` garde les runs finis (refusés s'ils viennent d'une autre config) et reprend les runs interrompus, temps des époques déjà faites compris (écart : contrat de `run_experiment` étendu)
+- `tests/my_torch/test_checkpoint.py`, `tests/my_torch/test_trainer.py`, `tests/my_torch/test_optimizers.py`, `tests/my_torch/test_dropout.py`, `tests/tools/test_run.py` : reprise après une coupure à la 1re, 4e ou 7e époque identique au bit près à un entraînement sans coupure, checkpoint d'un run fini non réentraîné, checkpoints étrangers ou illisibles refusés, état de l'optimiseur et du dropout, `--resume` du lanceur
+- `.gitignore` : checkpoints non versionnés
+- `README.md`, `docs/formats.md`, `docs/architecture.md`, `docs/results.md` : option `--resume`, format du checkpoint
+- Vérification : sur GPU, un run de la configuration finale coupé à la 3e époque puis repris retrouve les métriques, l'historique et les poids du run sans coupure
+
+### 9.03 · G.WI
+
+- `experiments/f02_final.toml` : configuration finale avec le lissage (D29) sur tout le train, 3 graines, notée sur la validation et sur le test ; configs résolues identiques à celles des runs du lissage de E11
+- `runs/f02_final/` : 3 runs, sur GPU, avec checkpoints ; configs, historiques et métriques de validation identiques à ceux des runs du lissage de E11
+- `my_torch_network.nn` : run de la graine 3 (96,87 % en validation, 96,85 % en test, 4,3 Mo, entraîné sur GPU, mêmes scores avec numpy seul) ; sortie de l'exemple `full` du sujet sur ses 5 plateaux, `make check-dump` vert dans l'image Epitech (Python 3.14, numpy 2.3.5)
+- `docs/figures/f02_curves.png`, `docs/figures/f02_confusion.png`, `docs/figures/f02_bars.png` : courbes, confusion du run livré, scores
+- `docs/results.md` : F02 (96,75 ± 0,13 % en validation, 96,70 ± 0,16 % en test), index, F01 remplacé ; en tête, guide de lecture, vocabulaire et ce qui se rejoue à l'identique (écart)
+- `README.md` : réseau livré, reproduction de A à Z avec `experiments/f02_final.toml`, résumé des benchmarks (E11, F02), commandes de `tools.data`, démarrage rapide (exemple du sujet avec sa sortie, convention de couleur, positions pour essayer, sortie de `--train`, lancement sans `make`) et ordre de lecture des documents (écart)
+- `docs/defense.md` : réseau livré, jalons du test, époques, questions probables
+- `docs/architecture.md`, `docs/formats.md`, `docs/roadmap.md` : rôle de chaque outil, liste des configs, perte de validation, état des Parties 7 et 9 ; dans `docs/formats.md`, l'exemple de fichier de positions portait `Checkmate White` au lieu de `Checkmate Black`, corrigé avec la convention de couleur du dataset (écart)

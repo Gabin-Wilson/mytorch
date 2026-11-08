@@ -44,6 +44,9 @@ STOP_MIN_DELTA = 0.0
 STOP_RESTORE_BEST = True
 FALLBACK_MONITOR = "train_loss"
 
+# Version of the training checkpoint file: a checkpoint of another version is refused.
+CHECKPOINT_FORMAT = 1
+
 STEP_EVERY = 10
 STEP_FACTOR = 0.5
 PLATEAU_FACTOR = 0.5

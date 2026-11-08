@@ -53,13 +53,20 @@ Une fois l'espace de recherche borné par les expériences, on laisse chercher d
 
 Couche convolutive et encodage du plateau en image 8 x 8, comparés au meilleur réseau dense.
 
+État : non lancée (D28). La configuration retenue gagnait déjà 1,3 point, pour un coût de calcul bien plus élevé et un gain incertain.
+
 ### 8. Finalisation
 
 Entraînement final, unique évaluation sur le jeu de test, réseau livré. Documentation complète : README, formats, architecture, benchmarks. Préparation de la soutenance : chaque hyperparamètre est relié à l'expérience qui le justifie.
 
 ### 9. Extensions (si le temps le permet)
 
-Pistes ouvertes, rien n'est exclu :
+Fait après la finalisation :
+- fonction de perte (E11) : l'entropie croisée bat l'erreur quadratique, et le lissage des libellés, adopté (D29), gagne encore 0,3 point ;
+- checkpoints : chaque run sauve son état à chaque époque, et un run interrompu reprend au bit près ;
+- réseau final réentraîné avec le lissage (F02).
+
+Pistes encore ouvertes :
 - pat (bonus du sujet, il faut générer les données) ;
 - IA d'échecs complète ;
 - améliorations du module (normalisation par lot, ensembles de réseaux).

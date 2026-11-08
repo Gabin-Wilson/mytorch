@@ -1,5 +1,6 @@
 import json
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -7,8 +8,9 @@ import pytest
 
 import my_torch
 from my_torch import trainer
+from my_torch.checkpoint import CheckpointError
 from my_torch.network import Network, build_network
-from my_torch.trainer import EpochLog, TrainConfig, fit, resolve_loss
+from my_torch.trainer import Callback, EpochLog, TrainConfig, fit, resolve_loss
 
 BLOBS = 3
 TRAINING = {
@@ -205,3 +207,63 @@ def test_a_metric_to_maximize_can_be_monitored() -> None:
     )
     accuracies = [log.val_accuracy for log in history.epochs]
     assert history.epochs[history.best_epoch - 1].val_accuracy == max(accuracies)
+
+
+class StopTrainingError(Exception):
+    pass
+
+
+def interrupt_at(epoch: int) -> Callback:
+    def stop(log: EpochLog) -> None:
+        if log.epoch == epoch:
+            raise StopTrainingError
+
+    return stop
+
+
+def same_weights(first: Network, second: Network) -> bool:
+    other = second.get_weights()
+    return all(np.array_equal(value, other[name]) for name, value in first.get_weights().items())
+
+
+@pytest.mark.parametrize("stop_at", [1, 4, 7])
+def test_a_resumed_training_ends_as_an_uninterrupted_one(tmp_path: Path, stop_at: int) -> None:
+    cfg = config(epochs=10, schedule={"type": "plateau"}, early_stopping={"patience": 3})
+    train, val = blobs(300, 1), blobs(100, 2)
+    straight = network()
+    expected = fit(straight, train, val, cfg)
+    path = tmp_path / "checkpoint.npz"
+    with pytest.raises(StopTrainingError):
+        fit(network(), train, val, cfg, [interrupt_at(stop_at)], checkpoint=path)
+    resumed = network()
+    seen: list[EpochLog] = []
+    history = fit(resumed, train, val, cfg, [seen.append], checkpoint=path)
+    assert without_time(history.epochs) == without_time(expected.epochs)
+    assert (history.best_epoch, history.stopped_early) == (
+        expected.best_epoch,
+        expected.stopped_early,
+    )
+    assert [log.epoch for log in seen] == list(range(stop_at, len(expected.epochs) + 1))
+    assert same_weights(straight, resumed)
+
+
+def test_a_finished_checkpoint_is_not_trained_again(tmp_path: Path) -> None:
+    cfg = config(epochs=6, early_stopping={"patience": 2})
+    path = tmp_path / "checkpoint.npz"
+    first = network()
+    expected = fit(first, blobs(200, 1), blobs(100, 2), cfg, checkpoint=path)
+    seen: list[EpochLog] = []
+    again = network(seed=3)
+    history = fit(again, blobs(200, 1), blobs(100, 2), cfg, [seen.append], checkpoint=path)
+    assert seen == []
+    assert history == expected
+    assert same_weights(first, again)
+
+
+def test_a_checkpoint_of_another_training_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "checkpoint.npz"
+    fit(network(), blobs(100, 1), None, config(epochs=2), checkpoint=path)
+    with pytest.raises(CheckpointError, match="another training"):
+        fit(network(), blobs(100, 1), None, config(epochs=3), checkpoint=path)
+    with pytest.raises(CheckpointError, match="another training"):
+        fit(network(hidden=8), blobs(100, 1), None, config(epochs=2), checkpoint=path)

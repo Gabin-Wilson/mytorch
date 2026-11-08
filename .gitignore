@@ -9,4 +9,5 @@ htmlcov/
 /my_torch_analyzer
 /my_torch_generator
 *.nn
+/runs/**/checkpoint.npz*
 !/my_torch_network.nn

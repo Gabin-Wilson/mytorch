@@ -125,6 +125,14 @@ def test_class_weights_list_is_accepted() -> None:
     assert parse_config(data).training.loss["class_weights"] == [1, 2]
 
 
+def test_class_weights_none_suits_losses_without_weights() -> None:
+    data = merge(valid(), {"training": {"loss": {"type": "mse", "class_weights": "none"}}})
+    assert parse_config(data).training.loss == {"type": "mse", "class_weights": "none"}
+    balanced = merge(valid(), {"training": {"loss": {"type": "mse", "class_weights": "balanced"}}})
+    with pytest.raises(ConfigError, match=r"training\.loss: .*class_weights"):
+        parse_config(balanced)
+
+
 def test_merge_is_deep_and_replaces_lists() -> None:
     base = {
         "network": {"input": 4, "layers": [1, 2]},
