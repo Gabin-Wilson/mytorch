@@ -1,0 +1,29 @@
+{
+  "network": "../../my_torch_network.nn",
+  "data": {
+    "mistakes": "data/mistakes.json",
+    "progression": "data/progression.json"
+  },
+  "libraries": {
+    "jquery": "https://code.jquery.com/jquery-3.7.1.min.js",
+    "chessboardScript": "https://cdn.jsdelivr.net/npm/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js",
+    "chessboardStyle": "https://cdn.jsdelivr.net/npm/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css",
+    "chess": "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js"
+  },
+  "pieces": "https://cdn.jsdelivr.net/gh/lichess-org/lila@5b44d719ec5913dd62aa965f4b8d21e60a00c2c1/public/piece/cburnett/{piece}.svg",
+  "gauge": {
+    "passes": 100,
+    "passesPerFrame": 1
+  },
+  "mistakes": {
+    "pageSize": 12
+  },
+  "examples": [
+    { "name": "Starting position", "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" },
+    { "name": "Quiet middlegame", "fen": "3rr1k1/ppq2p1p/4pnp1/2n5/2P5/1P3NN1/PQ3PPP/R2R2K1 b - - 1 18" },
+    { "name": "White gives check", "fen": "2Q3k1/pb2n1rp/1p6/2P1p3/q7/B2RP2P/5RP1/6K1 b - - 0 30" },
+    { "name": "White mates", "fen": "1r1qr2k/p4p1Q/b1pPp3/1p4p1/2pP4/P1P5/2B2PPP/R3R1K1 b - - 0 20" },
+    { "name": "Fooled: the bishop on f8 can take", "fen": "1R2Nbk1/q4pQp/2p3p1/3n1b2/3P4/6P1/7P/5BK1 b - - 4 34" },
+    { "name": "Torn between check and mate", "fen": "6k1/6p1/3p1pK1/2p1pPB1/2P1PnP1/8/8/8 w - - 1 66" }
+  ]
+}

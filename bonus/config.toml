@@ -1,0 +1,93 @@
+# Settings of the bonus tools (bonus/visuals). Paths are relative to the repository root.
+
+[paths]
+network = "my_torch_network.nn"
+runs = "runs"
+validation = "data/splits/val.txt"
+figures = "bonus/figures"
+web_data = "bonus/web/data"
+
+[mistakes]
+# Dropout passes run on every mistake to count how often the network sticks to its answer.
+mc_passes = 30
+seed = 0
+grid_rows = 3
+grid_columns = 4
+
+[parity]
+positions = 200
+seed = 0
+analyzer = "./my_torch_analyzer"
+
+# Adopted steps of the delivered network, in order. Experiments that changed nothing are in
+# progression.tried. Add a step here once its runs are in runs/. A step whose runs were also
+# scored on the test set gets a test point.
+[[progression.steps]]
+id = "E01"
+runs = "e01_baseline"
+variant = "reference"
+decision = "D17"
+fr = "Référence : MLP 512/256, 5 classes"
+en = "Baseline: 512/256 MLP, 5 classes"
+
+[[progression.steps]]
+id = "E02"
+runs = "e02_output"
+variant = "canonical3"
+decision = "D18"
+fr = "Plateau vu du camp qui a le trait, 3 classes"
+en = "Board seen from the side to move, 3 classes"
+
+[[progression.steps]]
+id = "E04"
+runs = "e04_activation"
+variant = "elu"
+decision = "D19"
+fr = "Activation elu"
+en = "elu activation"
+
+[[progression.steps]]
+id = "E08"
+runs = "e08_symmetry"
+variant = "mirror"
+decision = "D25"
+fr = "Symétrie a-h, train doublé"
+en = "a-h mirror, training set doubled"
+
+[[progression.steps]]
+id = "H03"
+runs = "f01_final"
+variant = "final"
+decision = "D27"
+fr = "Hyperparamètres de l'algorithme génétique"
+en = "Hyperparameters found by the genetic search"
+
+[[progression.tried]]
+id = "E03"
+fr = "initialisation"
+en = "weight init"
+
+[[progression.tried]]
+id = "E05"
+fr = "lots, optimiseur, taux d'apprentissage"
+en = "batch size, optimizer, learning rate"
+
+[[progression.tried]]
+id = "E06"
+fr = "rééquilibrage des classes"
+en = "class rebalancing"
+
+[[progression.tried]]
+id = "E07"
+fr = "régularisation"
+en = "regularization"
+
+[[progression.tried]]
+id = "E09"
+fr = "taille du réseau"
+en = "network size"
+
+[[progression.tried]]
+id = "E10"
+fr = "MC dropout"
+en = "MC dropout"
