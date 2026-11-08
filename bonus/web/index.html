@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>my_torch chess analyzer</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <span class="brand-name">my_torch</span>
+        <span class="brand-sub">chess position analyzer</span>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Sections">
+        <button role="tab" aria-selected="true" aria-controls="analyze" id="tab-analyze">Analyze</button>
+        <button role="tab" aria-selected="false" aria-controls="mistakes" id="tab-mistakes">Mistakes</button>
+        <button role="tab" aria-selected="false" aria-controls="journey" id="tab-journey">Journey</button>
+      </nav>
+    </header>
+
+    <p class="lede">
+      A neural network written from scratch with numpy, now running in your browser. Its
+      <span id="weight-count">weights</span> are read straight from
+      <code>my_torch_network.nn</code>, the file the graded program uses.
+    </p>
+
+    <div class="banner" id="banner" role="alert" hidden></div>
+
+    <main>
+      <section id="analyze" role="tabpanel" aria-labelledby="tab-analyze" class="analyze">
+        <div class="stage">
+          <div class="evalbar" id="evalbar" role="img" aria-label="Share of passes per answer">
+            <div class="evalbar-fill state-0" data-state="0"></div>
+            <div class="evalbar-fill state-1" data-state="1"></div>
+            <div class="evalbar-fill state-2" data-state="2"></div>
+            <span class="evalbar-label" id="evalbar-label"></span>
+          </div>
+          <div class="board-wrap">
+            <div id="board" class="board"></div>
+            <div class="controls">
+              <div class="segmented" role="group" aria-label="Side to move">
+                <button type="button" data-side="w" aria-pressed="true">White to move</button>
+                <button type="button" data-side="b" aria-pressed="false">Black to move</button>
+              </div>
+              <button type="button" class="ghost" id="flip">Flip</button>
+              <button type="button" class="ghost" id="clear">Empty board</button>
+            </div>
+            <div class="controls">
+              <label class="field grow">
+                <span>Example</span>
+                <select id="examples"></select>
+              </label>
+            </div>
+            <form class="controls" id="fen-form">
+              <label class="field grow">
+                <span>FEN</span>
+                <input id="fen" spellcheck="false" autocomplete="off" />
+              </label>
+              <button type="submit">Load</button>
+            </form>
+            <p class="hint">Drag pieces around, drop them off the board to remove them, or pick spare pieces above and below.</p>
+          </div>
+        </div>
+
+        <aside class="panel" aria-live="polite">
+          <div class="card">
+            <span class="eyebrow">Network answer</span>
+            <h2 id="answer" class="answer">Loading</h2>
+            <p class="note" id="answer-note">What <code>my_torch_analyzer --predict</code> prints for this position.</p>
+            <ul class="probs" id="probs"></ul>
+          </div>
+
+          <div class="card">
+            <span class="eyebrow">Second thoughts</span>
+            <p class="votes"><strong id="votes-count">0</strong><span id="votes-total"> / 0</span></p>
+            <p class="note" id="votes-text">passes agree with the answer</p>
+            <div class="stack" id="stack" aria-hidden="true">
+              <div class="stack-fill state-0"></div>
+              <div class="stack-fill state-1"></div>
+              <div class="stack-fill state-2"></div>
+            </div>
+            <ul class="legend" id="stack-legend"></ul>
+            <p class="note">
+              Each pass switches off a random <span id="dropout-rate">share</span> of the neurons of
+              the first hidden layer (dropout, as during training) and asks again. The more passes agree, the surer the
+              network. The majority can differ from the answer above, which keeps every neuron on.
+            </p>
+            <button type="button" class="ghost" id="rethink">Ask again</button>
+          </div>
+
+          <div class="card">
+            <span class="eyebrow">Rules of chess</span>
+            <p class="rules"><strong id="rules">-</strong> <span class="badge" id="rules-badge" hidden></span></p>
+            <p class="note">Computed by chess.js from the legal moves, as a reference.</p>
+          </div>
+        </aside>
+      </section>
+
+      <section id="mistakes" role="tabpanel" aria-labelledby="tab-mistakes" hidden>
+        <div class="tiles" id="mistake-tiles"></div>
+        <div class="controls filters">
+          <label class="field">
+            <span>Confusion</span>
+            <select id="confusion"></select>
+          </label>
+          <label class="field">
+            <span>Order</span>
+            <select id="order">
+              <option value="sure">Most confident first</option>
+              <option value="torn">Most hesitant first</option>
+            </select>
+          </label>
+        </div>
+        <div class="gallery" id="gallery"></div>
+        <button type="button" class="ghost more" id="more">Show more</button>
+      </section>
+
+      <section id="journey" role="tabpanel" aria-labelledby="tab-journey" hidden>
+        <div class="card chart-card">
+          <h2 class="chart-title" id="journey-title"></h2>
+          <p class="note">Validation accuracy on the 5 labels after each adopted decision, mean of the seeds. Hover a step for details.</p>
+          <div class="chart" id="journey-chart"></div>
+          <div class="tooltip" id="journey-tooltip" role="status" hidden></div>
+          <ul class="legend" id="journey-legend"></ul>
+        </div>
+        <div class="card">
+          <span class="eyebrow">Tried without gain</span>
+          <ul class="chips" id="journey-tried"></ul>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      Pieces: cburnett set (CC BY-SA 3.0, from lichess). Board: chessboard.js (MIT). Rules:
+      chess.js (BSD 2-Clause).
+    </footer>
+  </body>
+</html>

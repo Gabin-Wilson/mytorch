@@ -1,0 +1,132 @@
+{
+ "steps": [
+  {
+   "id": "E01",
+   "decision": "D17",
+   "fr": "R\u00e9f\u00e9rence : MLP 512/256, 5 classes",
+   "en": "Baseline: 512/256 MLP, 5 classes",
+   "val": {
+    "seeds": [
+     85.92811023842133,
+     85.7897531933924,
+     85.93090533024011
+    ],
+    "mean": 85.8829229206846,
+    "std": 0.08069945289373168
+   },
+   "test": {
+    "seeds": [
+     85.62963791103596,
+     85.58771329150187,
+     85.53460877342538
+    ],
+    "mean": 85.5839866586544,
+    "std": 0.04762404952371819
+   }
+  },
+  {
+   "id": "E02",
+   "decision": "D18",
+   "fr": "Plateau vu du camp qui a le trait, 3 classes",
+   "en": "Board seen from the side to move, 3 classes",
+   "val": {
+    "seeds": [
+     91.25276015317102,
+     91.41627302456887,
+     91.3967073818375
+    ],
+    "mean": 91.35524685319247,
+    "std": 0.08929359638202645
+   },
+   "test": null
+  },
+  {
+   "id": "E04",
+   "decision": "D19",
+   "fr": "Activation elu",
+   "en": "elu activation",
+   "val": {
+    "seeds": [
+     92.6544987002823,
+     92.35123123794617,
+     92.15138217290438
+    ],
+    "mean": 92.38570403704428,
+    "std": 0.2533235883972321
+   },
+   "test": null
+  },
+  {
+   "id": "E08",
+   "decision": "D25",
+   "fr": "Sym\u00e9trie a-h, train doubl\u00e9",
+   "en": "a-h mirror, training set doubled",
+   "val": {
+    "seeds": [
+     95.24415127036923,
+     94.99259300668027,
+     95.14213041898427
+    ],
+    "mean": 95.1262915653446,
+    "std": 0.12652486700651325
+   },
+   "test": null
+  },
+  {
+   "id": "H03",
+   "decision": "D27",
+   "fr": "Hyperparam\u00e8tres de l'algorithme g\u00e9n\u00e9tique",
+   "en": "Hyperparameters found by the genetic search",
+   "val": {
+    "seeds": [
+     96.33283953377868,
+     96.51871313972664,
+     96.50194258881403
+    ],
+    "mean": 96.45116508743979,
+    "std": 0.10281544305882839
+   },
+   "test": {
+    "seeds": [
+     96.35116061321743,
+     96.46715206059505,
+     96.37352041030228
+    ],
+    "mean": 96.39727769470493,
+    "std": 0.06153706515450762
+   }
+  }
+ ],
+ "tried": [
+  {
+   "id": "E03",
+   "fr": "initialisation",
+   "en": "weight init"
+  },
+  {
+   "id": "E05",
+   "fr": "lots, optimiseur, taux d'apprentissage",
+   "en": "batch size, optimizer, learning rate"
+  },
+  {
+   "id": "E06",
+   "fr": "r\u00e9\u00e9quilibrage des classes",
+   "en": "class rebalancing"
+  },
+  {
+   "id": "E07",
+   "fr": "r\u00e9gularisation",
+   "en": "regularization"
+  },
+  {
+   "id": "E09",
+   "fr": "taille du r\u00e9seau",
+   "en": "network size"
+  },
+  {
+   "id": "E10",
+   "fr": "MC dropout",
+   "en": "MC dropout"
+  }
+ ]
+}
