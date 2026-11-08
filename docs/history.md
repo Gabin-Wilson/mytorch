@@ -470,3 +470,26 @@
 - `README.md` : réseau livré, reproduction de A à Z avec `experiments/f02_final.toml`, résumé des benchmarks (E11, F02), commandes de `tools.data`, démarrage rapide (exemple du sujet avec sa sortie, convention de couleur, positions pour essayer, sortie de `--train`, lancement sans `make`) et ordre de lecture des documents (écart)
 - `docs/defense.md` : réseau livré, jalons du test, époques, questions probables
 - `docs/architecture.md`, `docs/formats.md`, `docs/roadmap.md` : rôle de chaque outil, liste des configs, perte de validation, état des Parties 7 et 9 ; dans `docs/formats.md`, l'exemple de fichier de positions portait `Checkmate White` au lieu de `Checkmate Black`, corrigé avec la convention de couleur du dataset (écart)
+
+### 9.04 · L.BA
+
+- `bonus/web/js/network.js` : lecture du format `.nn`, passage avant (dense, activations, dropout, softmax), FEN, encodage `canonical768` et libellés `canonical3` en JavaScript, sans dépendance
+- `bonus/web/index.html`, `bonus/web/style.css`, `bonus/web/js/main.js`, `bonus/web/js/analyze.js`, `bonus/web/js/thinker.js`, `bonus/web/js/mistakes.js`, `bonus/web/js/journey.js` : démo en trois onglets (analyse avec jauge de confiance en direct et verdict de chess.js, erreurs du réseau, progression interactive), thèmes clair et sombre, avertissement si les données générées décrivent un autre réseau
+- `bonus/web/config.json` : chemins, bibliothèques en versions fixes, nombre de passes, exemples
+- `bonus/visuals/parity.py`, `bonus/tests/parity.test.mjs` : parité entre la page et `my_torch_analyzer --predict` sur 200 positions de validation
+- `bonus/Makefile`, `bonus/config.toml`, `bonus/visuals/settings.py`, `bonus/.gitignore` : cibles `serve`, `figures`, `test`, `lint`, réglages des outils du bonus
+- `docs/bonus.md` : lancement, fonctionnement, constats et licences
+- Écart : les commits de 9.04 à 9.06 poussés avant F02 portent `[9.01-9.03]`, numéros pris en parallèle par E11, les checkpoints et F02
+
+### 9.05 · L.BA
+
+- `bonus/visuals/progression.py` : escalier de l'exactitude en validation à chaque décision retenue, lu dans `runs/`, points de test, expériences sans gain en note ; `bonus/figures/progression.png` et `bonus/web/data/progression.json`
+- `bonus/config.toml` : étapes E01, E02, E04, E08, H03 et E11 (runs de F02, qui rejouent ceux du lissage)
+- `bonus/tests/test_progression.py`, `bonus/tests/test_settings.py` : lecture des runs, scores de test, réglages invalides
+
+### 9.06 · L.BA
+
+- `bonus/visuals/mistakes.py`, `bonus/visuals/board.py` : erreurs du réseau livré sur la validation, avec 30 passes de MC dropout par erreur ; `bonus/web/data/mistakes.json` et `bonus/figures/mistakes.png` (erreurs les plus sûres des trois confusions les plus fréquentes)
+- `bonus/tests/test_mistakes.py` : votes du MC dropout, choix des erreurs montrées, dessin des plateaux
+- Constat sur F02 : 2 238 erreurs sur 71 554 positions, 77 % confondent un échec et un mat de la même couleur, 23 % gardent la même réponse sur les 30 passes
+

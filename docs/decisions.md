@@ -181,3 +181,11 @@ Décisions de l'équipe, qui priment sur le reste de la documentation. Une entr�
 - Pourquoi : sur 3 graines et tout le train, le lissage fait 96,75 ± 0,13 % en validation contre 96,45 ± 0,10 % sans lissage, environ trois écarts types ; chaque graine, chaque tranche de nombre de pièces et le F1 des deux mats gagnent. Il coûte environ 40 % d'époques en plus. L'erreur quadratique perd 0,63 point : l'entropie croisée reste la perte.
 - Preuve : E11.
 - Conséquence : F02 remplace F01 comme réseau livré ; `configs/reference.conf` ne change pas.
+
+## D30 · Bonus : démo dans le navigateur et visuels, dans `bonus/`
+
+- Décision : une démo web où le réseau livré tourne en JavaScript (réponse, jauge de confiance par MC dropout qui se remplit en direct, verdict des règles, erreurs du réseau, progression du projet), une figure de progression et une galerie d'erreurs. Tout vit dans `bonus/` avec son Makefile, seule la doc est dans `docs/bonus.md`.
+- Pourquoi : montrer le réseau sans rien installer et raconter les étapes chiffrées, sans toucher au périmètre noté. La page lit directement `my_torch_network.nn` pour ne jamais garder une copie périmée des poids. L'échiquier (chessboard.js) et les règles (chess.js) viennent de bibliothèques existantes plutôt que d'être recodés ; servis par un CDN, ils demandent une connexion internet. La galerie porte sur la validation : le test reste mesuré une seule fois.
+- Preuve : sur 200 positions de validation, la page retrouve les probabilités de numpy à 2e-6 près et les libellés de `my_torch_analyzer --predict` (`make -C bonus test`).
+- Conséquence : après un nouveau réseau, `make -C bonus figures` refait les figures et les données de la page ; une nouvelle étape de la progression s'ajoute dans `bonus/config.toml`.
+

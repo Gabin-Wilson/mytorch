@@ -25,17 +25,18 @@ Tout ce qui suit vit dans `bonus/` et sort du périmètre noté : ni l'analyzer,
 
 ![Exactitude du réseau à chaque décision retenue](../bonus/figures/progression.png)
 
-- Chaque marche est une décision retenue, mesurée en validation sur les 5 libellés (moyenne des graines, points clairs : chaque graine). Les losanges sont le jeu de test, mesuré une seule fois, pour E01 et pour le réseau final.
+- Chaque marche est une décision retenue, mesurée en validation sur les 5 libellés (moyenne des graines, points clairs : chaque graine). Les losanges sont le jeu de test, mesuré une seule fois, pour E01, F01 (marche H03) et F02 (marche E11, dont F02 rejoue les runs du lissage).
 - Les expériences sans gain (E03, E05, E06, E07, E09, E10) ne font pas de marche : E05 à E07a tournaient sur un quart du train, les placer sur l'escalier ferait croire à des reculs.
-- Les chiffres sont lus dans `runs/` par `bonus/visuals/progression.py`. Pour ajouter une étape (par exemple E11 ou F02), on ajoute un bloc `[[progression.steps]]` dans `bonus/config.toml` et on relance `make -C bonus figures`.
+- Les chiffres sont lus dans `runs/` par `bonus/visuals/progression.py`. Pour ajouter une étape, on ajoute un bloc `[[progression.steps]]` dans `bonus/config.toml` et on relance `make -C bonus figures`.
 
 ## Galerie d'erreurs
 
 ![Erreurs les plus sûres, pour les confusions les plus fréquentes](../bonus/figures/mistakes.png)
 
-- Le réseau livré se trompe sur 2 491 des 71 554 positions de validation (96,52 % de bonnes réponses, comme dans F01).
-- 75 % de ces erreurs confondent seulement un échec et un mat de la même couleur. La plus fréquente est un échec pris pour un mat (662 cas côté blanc, 529 côté noir) : le réseau voit l'attaque sur le roi, mais pas la pièce qui peut prendre l'attaquant ou s'interposer. Exemple « Fooled » de la démo : le fou noir de f8 peut prendre la dame en g7, ce n'est donc pas un mat.
+- Le réseau livré (F02) se trompe sur 2 238 des 71 554 positions de validation (96,87 % de bonnes réponses, celles de son run dans F02).
+- 77 % de ces erreurs confondent seulement un échec et un mat de la même couleur. La plus fréquente est un échec pris pour un mat (617 cas côté blanc, 486 côté noir) : le réseau voit l'attaque sur le roi, mais pas la pièce qui peut prendre l'attaquant ou s'interposer. Exemple « Fooled » de la démo : le fou noir de f8 peut prendre la dame en g7, ce n'est donc pas un mat.
 - 23 % des erreurs gardent la même réponse sur les 30 passes de MC dropout. Ces erreurs sûres d'elles sont invisibles pour l'incertitude, ce qui confirme E10 : le MC dropout n'aide pas à repérer les erreurs restantes.
+- Le lissage des libellés (D29) borne la confiance : le réseau apprend à viser 93,3 % pour la bonne classe, et ses erreurs les plus sûres plafonnent vers 94 %, contre 100 % pour F01.
 - La figure montre, pour les trois confusions les plus fréquentes, les quatre erreurs où le réseau est le plus sûr de lui. La galerie complète est dans l'onglet Mistakes de la démo.
 
 ## Licences

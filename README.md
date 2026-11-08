@@ -145,6 +145,15 @@ Les commandes sont listées ici au fur et à mesure qu'elles existent.
 | `./my_torch_generator configs/baseline.conf 3` | crée `baseline_1.nn` à `baseline_3.nn` dans le dossier courant, graine du réseau i : `training.seed + i` |
 | `./my_torch_generator --help` | affiche l'usage du générateur |
 
+## Bonus
+
+Hors du périmètre noté, dans `bonus/` (détails dans `docs/bonus.md`) :
+
+- une démo dans le navigateur : le réseau livré tourne en JavaScript, lu directement depuis `my_torch_network.nn`, avec une jauge de confiance qui se remplit en direct, ses erreurs sur la validation et la progression du projet. `make -C bonus serve`, puis `http://127.0.0.1:8000/bonus/web/` (connexion internet nécessaire pour les bibliothèques) ;
+- la figure de progression ci-dessous et une galerie d'erreurs, refaites par `make -C bonus figures`.
+
+![Exactitude du réseau à chaque décision retenue](bonus/figures/progression.png)
+
 ## Documentation
 
 Pour comprendre le projet en partant de zéro : `docs/roadmap.md` (le chemin), puis `docs/defense.md` (chaque réglage du réseau livré et sa preuve), puis `docs/results.md`, qui commence par un guide de lecture.
@@ -158,3 +167,4 @@ Pour comprendre le projet en partant de zéro : `docs/roadmap.md` (le chemin), p
 | `docs/results.md` | benchmarks et mesures qui justifient les choix, avec un guide de lecture et un vocabulaire en tête |
 | `docs/defense.md` | soutenance : chaque réglage du réseau final relié à sa preuve, démonstration |
 | `docs/history.md` | journal des tâches réalisées |
+| `docs/bonus.md` | démo dans le navigateur, figure de progression et galerie d'erreurs |

@@ -64,7 +64,8 @@ Entraînement final, unique évaluation sur le jeu de test, réseau livré. Docu
 Fait après la finalisation :
 - fonction de perte (E11) : l'entropie croisée bat l'erreur quadratique, et le lissage des libellés, adopté (D29), gagne encore 0,3 point ;
 - checkpoints : chaque run sauve son état à chaque époque, et un run interrompu reprend au bit près ;
-- réseau final réentraîné avec le lissage (F02).
+- réseau final réentraîné avec le lissage (F02) ;
+- démo dans le navigateur, figure de progression et galerie d'erreurs (D30, `docs/bonus.md`).
 
 Pistes encore ouvertes :
 - pat (bonus du sujet, il faut générer les données) ;
