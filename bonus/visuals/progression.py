@@ -19,7 +19,7 @@ FIGURE_NAME = "progression.png"
 DATA_NAME = "progression.json"
 STEP_FIELDS = ("id", "runs", "variant", "decision", "fr", "en")
 TRIED_FIELDS = ("id", "fr", "en")
-LABEL_WIDTH = 30
+LABEL_WIDTH = 24
 Y_MARGIN = 1.6
 # Horizontal shift of a test point, so that it does not hide the validation point of its step.
 TEST_SHIFT = 0.16
@@ -77,7 +77,7 @@ def french(value: float, digits: int = 1) -> str:
 
 
 def plot(steps: Sequence[Step], tried: Sequence[Mapping[str, str]], path: Path) -> None:
-    fig = figure(9.5, 5.2)
+    fig = figure(10.5, 5.2)
     axes = fig.subplots()
     style(axes, "")
     axes.set_title(SUBTITLE, loc="left", color=INK_SOFT, fontsize=10)
@@ -100,14 +100,14 @@ def plot(steps: Sequence[Step], tried: Sequence[Mapping[str, str]], path: Path) 
         )
         if x > 0:
             gain = step.val.mean - steps[x - 1].val.mean
-            middle = (step.val.mean + steps[x - 1].val.mean) / 2
+            # Under the previous plateau, next to the riser: short risers leave no room beside them.
             axes.annotate(
                 f"{'+' if gain >= 0 else ''}{french(gain)}",
-                (x, middle),
-                xytext=(-5, 0),
+                (x, steps[x - 1].val.mean),
+                xytext=(-5, -5),
                 textcoords="offset points",
                 ha="right",
-                va="center",
+                va="top",
                 color=INK_SOFT,
                 fontsize=8,
             )

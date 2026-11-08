@@ -24,6 +24,6 @@
     { "name": "White gives check", "fen": "2Q3k1/pb2n1rp/1p6/2P1p3/q7/B2RP2P/5RP1/6K1 b - - 0 30" },
     { "name": "White mates", "fen": "1r1qr2k/p4p1Q/b1pPp3/1p4p1/2pP4/P1P5/2B2PPP/R3R1K1 b - - 0 20" },
     { "name": "Fooled: the bishop on f8 can take", "fen": "1R2Nbk1/q4pQp/2p3p1/3n1b2/3P4/6P1/7P/5BK1 b - - 4 34" },
-    { "name": "Torn between check and mate", "fen": "6k1/6p1/3p1pK1/2p1pPB1/2P1PnP1/8/8/8 w - - 1 66" }
+    { "name": "Torn between check and mate", "fen": "2N5/1b3pk1/p2p2p1/3np3/Pq2P1P1/1KN2P2/1P5r/2RQ1B2 w - - 6 35" }
   ]
 }

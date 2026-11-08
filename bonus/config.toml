@@ -62,6 +62,15 @@ decision = "D27"
 fr = "Hyperparamètres de l'algorithme génétique"
 en = "Hyperparameters found by the genetic search"
 
+# The F02 runs replay the smoothing runs of E11 and add the test score.
+[[progression.steps]]
+id = "E11"
+runs = "f02_final"
+variant = "final"
+decision = "D29"
+fr = "Libellés lissés à 0,1"
+en = "Label smoothing of 0.1"
+
 [[progression.tried]]
 id = "E03"
 fr = "initialisation"

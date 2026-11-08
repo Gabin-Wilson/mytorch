@@ -73,8 +73,9 @@ function drawSteps(svg, steps, scale) {
     value.textContent = `${fixed(step.val.mean)}%`;
     if (index) {
       const gain = step.val.mean - steps[index - 1].val.mean;
-      const middle = (y + points[index - 1][1]) / 2;
-      const delta = node("text", { x: x - 8, y: middle + 4, "text-anchor": "end", "font-size": 12 }, svg);
+      // Under the previous plateau, next to the riser: short risers leave no room beside them.
+      const below = points[index - 1][1] + 18;
+      const delta = node("text", { x: x - 8, y: below, "text-anchor": "end", "font-size": 12 }, svg);
       delta.textContent = `${gain >= 0 ? "+" : ""}${fixed(gain)}`;
     }
     if (step.test) {

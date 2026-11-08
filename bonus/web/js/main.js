@@ -5,8 +5,9 @@ import { loadNetwork } from "./network.js";
 
 const CONFIG_FILE = "config.json";
 
+// "no-cache" revalidates with the server, so a retrained network is never read from a stale cache.
 async function fetchOk(url) {
-  const response = await fetch(url);
+  const response = await fetch(url, { cache: "no-cache" });
   if (!response.ok) {
     throw new Error(`${url}: HTTP ${response.status}`);
   }
