@@ -4,6 +4,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 
+from my_torch.backend import array_module, to_host
 from my_torch.registry import Registry
 
 type Params = list[tuple[str, np.ndarray, np.ndarray]]
@@ -39,6 +40,23 @@ class Optimizer(ABC):
     def slots(self, name: str, weight: np.ndarray, *names: str) -> list[np.ndarray]:
         state = self.state.setdefault(name, {})
         return [state.setdefault(slot, np.zeros_like(weight)) for slot in names]
+
+    def get_state(self) -> dict[str, np.ndarray]:
+        return {
+            f"{name}/{slot}": to_host(value).copy()
+            for name, slots in self.state.items()
+            for slot, value in slots.items()
+        }
+
+    def set_state(self, steps: int, state: Mapping[str, np.ndarray], params: Params) -> None:
+        weights = {name: weight for name, weight, _ in params}
+        restored: dict[str, dict[str, np.ndarray]] = {}
+        for key, value in state.items():
+            name, _, slot = key.rpartition("/")
+            if name not in weights or np.shape(value) != weights[name].shape:
+                raise ValueError(f"optimizer state {key} does not match the network")
+            restored.setdefault(name, {})[slot] = array_module(weights[name]).asarray(value)
+        self.steps, self.state = steps, restored
 
 
 OPTIMIZERS: Registry[Optimizer] = Registry("optimizer")

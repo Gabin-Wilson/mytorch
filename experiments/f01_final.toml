@@ -1,14 +1,14 @@
 # F01 (8.01): the final configuration (D27) on the whole train split, 3 seeds, scored on val and on
 # test (milestone). The resolved configs are the ones of the g5_02 runs of H03, so the validation
-# scores should match H03. The best run in validation becomes my_torch_network.nn.
+# scores should match H03. The best run in validation was delivered until F02 (D29).
 
 [experiment]
 id = "f01_final"
-base = "configs/final.conf"
+base = "configs/f01_final.conf"
 seeds = [1, 2, 3]
 eval_test = true
 train_fraction = 1.0
 max_epochs = 0
 
 [variants.final]
-# empty: configs/final.conf itself
+# empty: configs/f01_final.conf itself

@@ -92,6 +92,15 @@ class Network:
                 )
             value[...] = self.xp.asarray(weights[name])
 
+    def random_state(self) -> list[dict[str, Any] | None]:
+        return [layer.random_state() for layer in self.layers]
+
+    def set_random_state(self, states: Sequence[Mapping[str, Any] | None]) -> None:
+        if len(states) != len(self.layers):
+            raise ValueError(f"{len(states)} random states for {len(self.layers)} layers")
+        for layer, state in zip(self.layers, states, strict=True):
+            layer.set_random_state(state)
+
     def spec(self) -> dict[str, Any]:
         shape: int | list[int] = (
             self.input_shape[0] if len(self.input_shape) == 1 else list(self.input_shape)

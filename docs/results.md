@@ -12,6 +12,41 @@ Chaque changement qui touche aux données, à l'encodage ou à l'entraînement e
 - **Preuve visuelle** : chaque entrée renvoie à au moins une figure de `docs/figures/`.
 - **Traçabilité** : chaque chiffre provient d'un run versionné dans `runs/`, et les tableaux sont générés par `tools/bench/report.py`.
 
+## Comment lire une entrée
+
+- **Plan d'une entrée** : la question posée ; la référence ou la configuration de départ (un fichier de `configs/`) ; les variantes, c'est-à-dire ce qui change, une chose à la fois, et le nombre de graines ; la commande qui la rejoue ; le dossier de runs d'où viennent tous les chiffres ; les figures ; le poste (machine et nombre de runs en parallèle, qui comptent pour les temps) ; les tableaux ; la lecture (ce qu'on en conclut et pourquoi) ; la décision (renvoi à `decisions.md`, ou aucun changement).
+- **Un run** : un entraînement complet d'une variante avec une graine. `runs/<id>/<variante>_s<graine>/` contient `config.json` (la config exacte, base et variante fusionnées), `history.json` (perte, exactitude et taux d'apprentissage à chaque époque, meilleure époque) et `metrics.json` (scores de validation, et de test aux jalons : exactitude, F1 par classe, matrice de confusion, tranches, temps). Le `model.nn` n'est pas versionné. Pendant l'entraînement, `checkpoint.npz` garde l'état de la dernière époque finie, pour reprendre un run interrompu avec `--resume`. Pour la recherche d'hyperparamètres, `runs/hpo_*/trials.jsonl` garde un essai par ligne.
+- **Colonnes des tableaux** : chaque case donne la moyenne ± l'écart type sur les graines.
+  - Exactitude : part des plateaux dont le libellé complet (état et couleur) est juste.
+  - F1 d'une classe : moyenne harmonique de la précision (quand le réseau annonce cette classe, a-t-il raison ?) et du rappel (parmi les plateaux de cette classe, combien sont trouvés). F1 macro : moyenne des F1 des 5 classes, chacune comptant autant, donc les mats, plus rares, pèsent autant que Nothing. Les colonnes F1 Checkmate suivent les deux classes les plus difficiles.
+  - Écart train - val : exactitude d'entraînement moins exactitude de validation, à l'époque gardée, en points. Plus il est grand, plus le réseau surapprend.
+  - Époques : nombre moyen d'époques jouées avant l'arrêt anticipé ou le plafond.
+  - s / époque : temps moyen d'une époque, qui dépend du poste et du nombre de runs en parallèle.
+  - Paramètres : nombre de poids et de biais du réseau.
+  - Tableau par tranche : exactitude selon le nombre de pièces du plateau (`10_pieces` : 2 à 9 pièces, `20_pieces` : 10 à 19, `many_pieces` : 20 à 32, voir R00).
+  - Tableau de test : seulement aux jalons (E01, F01, F02).
+- **Figures** :
+  - `*_curves.png` : perte à gauche, exactitude à droite, à chaque époque ; une couleur par variante, trait plein pour l'entraînement, tirets pour la validation. Un écart qui s'ouvre entre les deux traits, ou une perte de validation qui remonte, signale le surapprentissage. La perte de validation est toujours la log loss des probabilités, quelle que soit la perte d'entraînement (E11).
+  - `*_confusion.png` : meilleur run en validation ; une ligne par libellé attendu, une colonne par libellé prédit, et dans chaque case la part de la ligne et le nombre de plateaux. La diagonale est ce qui est juste.
+  - `*_bars.png` : exactitude et F1 macro de validation par variante, l'écart type en barre d'erreur.
+  - Les autres figures (`*_scaling`, `*_mc`, `*_uncertainty`, `*_progress`, `*_importance`, `*_compare`, `*_speedup`) sont expliquées dans leur entrée.
+- **Rejouer une expérience** : la commande de chaque entrée relance ses runs. B01, E01, E02, E09, E11, H03, F01 et F02 retrouvent exactement les configs de leurs runs. B02 et E03 à E08 partaient de `configs/reference.conf` tel qu'il était à leur moment, et ce fichier a avancé avec chaque décision (elu, plateau, miroir...) : relancées aujourd'hui, elles comparent leurs variantes à la référence actuelle. La config exacte de chacun de leurs runs reste dans son `config.json`, et ce sont ces runs qui justifient les décisions. E10 se rejoue avec `tools.bench.mc`, la recherche d'hyperparamètres avec `tools.hpo.*` (journal `trials.jsonl`).
+- **Quand un écart compte** : on le compare à l'écart type. Un écart plus petit que l'écart type n'est pas une victoire (E05c).
+- **Du chiffre au réglage** : `decisions.md` dit ce qui a été décidé à partir de chaque entrée, et `defense.md` relie chaque réglage du réseau livré à sa preuve.
+
+## Vocabulaire
+
+- **Époque** : un passage complet sur le jeu d'entraînement, par lots de plateaux.
+- **Graine** : le nombre qui fixe le hasard d'un run (poids initiaux, ordre des lots, dropout). Trois graines par variante mesurent la part du hasard.
+- **Train, validation, test** : 80 % des plateaux pour apprendre, 10 % pour comparer, décider et arrêter l'entraînement, 10 % gardés pour constater le score aux jalons.
+- **Surapprentissage** : le réseau apprend le train par cœur et progresse moins, voire recule, en validation.
+- **Arrêt anticipé** : l'entraînement s'arrête quand la perte de validation ne baisse plus depuis quelques époques, et reprend les poids de la meilleure époque.
+- **Dropout** : pendant l'entraînement, une part des neurones est éteinte au hasard à chaque lot, pour que le réseau ne dépende pas de quelques-uns. MC dropout : le garder à la prédiction et moyenner plusieurs passes (E10).
+- **Décroissance des poids (L2)** : une petite pénalité qui tire les poids vers 0.
+- **Taux d'apprentissage, calendrier** : la taille des pas qui corrigent les poids, et la façon de la réduire en cours d'entraînement.
+- **Perte** : le nombre que l'entraînement fait baisser. Entropie croisée, erreur quadratique et lissage des libellés : E11.
+- **Augmentation** : plateaux transformés sans changer leur libellé, ici le miroir a-h (E08).
+
 ## Index
 
 | Id | Sujet | Décision |
@@ -29,10 +64,12 @@ Chaque changement qui touche aux données, à l'encodage ou à l'entraînement e
 | E08 | Augmentation par symétrie | D25 |
 | E09 | Capacité du réseau | aucun changement ; bornes de la Partie 6 (D26) |
 | E10 | MC dropout et incertitude | aucun changement (prédiction classique) |
+| E11 | Fonction de perte | D29 |
 | H01 | Recherche aléatoire d'hyperparamètres | aucune décision (voir H03) |
 | H02 | Algorithme génétique | aucune décision (voir H03) |
 | H03 | Comparaison des méthodes et configuration retenue | D27, D28 |
-| F01 | Réseau final et évaluation sur le test | aucune nouvelle décision (réseau livré de D27) |
+| F01 | Réseau final et évaluation sur le test | aucune nouvelle décision (réseau livré de D27, remplacé par F02) |
+| F02 | Réseau final avec lissage des libellés et évaluation sur le test | aucune nouvelle décision (réseau livré de D29) |
 
 Préfixes : R (données), E (expériences), B (performance de calcul), H (recherche d'hyperparamètres), F (réseau final).
 
@@ -497,7 +534,7 @@ Résultats identiques dans les 4 cas : mêmes métriques et mêmes historiques, 
 - Variantes : 10 %, 25 %, 50 % et 100 % du train (sous-ensembles stratifiés, toujours les mêmes) ; 3 graines. La taille comptée dans la figure inclut les copies du sur-échantillonnage.
 - Commande : `python3 -m tools.bench.run experiments/e07b_train_size.toml --workers 4 --backend cupy`
 - Run : `runs/e07b_train_size/`
-- Figures : `docs/figures/e07b_scaling.png`, `docs/figures/e07b_curves.png`, `docs/figures/e07b_bars.png`
+- Figures : `docs/figures/e07b_scaling.png`, `docs/figures/e07b_curves.png`, `docs/figures/e07b_bars.png`, `docs/figures/e07b_confusion.png`
 
 | Variante | Runs | Exactitude val (%) | F1 macro val (%) | F1 Checkmate White (%) | F1 Checkmate Black (%) | Écart train - val (points) | Époques | s / époque | Paramètres |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -652,6 +689,37 @@ Résultats identiques dans les 4 cas : mêmes métriques et mêmes historiques, 
 - Lecture : la moyenne de 30 passes retrouve l'exactitude de la prédiction classique (95,14 % contre 95,13 %), sans gain mesurable, et une passe seule perd 1,5 point : un seul masque de dropout bruite la prédiction, et la moyenne de nombreux masques revient vers le réseau complet, que le dropout inversé approche déjà. Le coût, lui, croît avec le nombre de passes : 36,8 s pour la validation avec 30 passes contre 1,0 s. En revanche, l'écart entre les passes est un très bon signal d'erreur : les 40 % de plateaux les plus sûrs ne contiennent presque aucune erreur, les 10 % les plus incertains en contiennent 27 %, et les deux groupes les plus incertains (20 % des plateaux) regroupent environ 82 % des erreurs. Le MC dropout sert donc à dire quand le réseau doute, pas à mieux prédire.
 - Décision : aucun changement, prédiction classique (`metadata.mc_samples = 0`) dans le réseau livré. L'incertitude reste utilisable pour analyser les erreurs.
 
+## E11 · Fonction de perte
+
+- Question : l'entropie croisée est-elle la bonne perte, face à l'erreur quadratique et au lissage des libellés ?
+- Configuration : `configs/f01_final.conf`, la configuration finale de D27 (celle de F01), sur tout le train
+- Variantes : mse (erreur quadratique entre les sorties brutes et la cible one-hot, sans softmax) ; smoothing (entropie croisée avec un lissage de 0,1 : cible de 0,933 pour la bonne classe et de 0,033 pour les autres) ; 3 graines. La référence, l'entropie croisée sans lissage, n'est pas réentraînée : ce sont les 3 runs de F01 (mêmes configs résolues, mêmes graines), à 96,45 ± 0,10 % d'exactitude et 95,51 ± 0,12 % de F1 macro en validation.
+- Commande : `python3 -m tools.bench.run experiments/e11_loss.toml --workers 4 --backend cupy`
+- Run : `runs/e11_loss/`
+- Figures : `docs/figures/e11_curves.png`, `docs/figures/e11_confusion.png`, `docs/figures/e11_bars.png`
+- Poste : NVIDIA RTX 3080 (D21), 4 runs à la fois puis moins en fin d'expérience, 1 h 46 ; les temps par époque ne se comparent pas à ceux de F01 (3 runs à la fois).
+
+| Variante | Runs | Exactitude val (%) | F1 macro val (%) | F1 Checkmate White (%) | F1 Checkmate Black (%) | Écart train - val (points) | Époques | s / époque | Paramètres |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| mse | 3 | 95,82 ± 0,24 | 94,83 ± 0,27 | 93,38 ± 0,30 | 93,90 ± 0,29 | 0,51 ± 0,52 | 35,7 | 89,2 | 1 063 203 |
+| smoothing | 3 | 96,75 ± 0,13 | 95,87 ± 0,16 | 94,47 ± 0,13 | 94,92 ± 0,22 | 1,56 ± 0,17 | 41,7 | 77,0 | 1 063 203 |
+
+| Variante | Exactitude val 10_pieces (%) | Exactitude val 20_pieces (%) | Exactitude val many_pieces (%) |
+| --- | ---: | ---: | ---: |
+| mse | 96,69 ± 0,20 | 95,49 ± 0,25 | 95,42 ± 0,29 |
+| smoothing | 97,67 ± 0,06 | 96,27 ± 0,20 | 96,49 ± 0,11 |
+
+![Courbes d'apprentissage des deux pertes](figures/e11_curves.png)
+
+![Matrice de confusion du meilleur run en validation](figures/e11_confusion.png)
+
+![Scores de validation](figures/e11_bars.png)
+
+- Lecture : le lissage gagne 0,30 point d'exactitude sur l'entropie croisée seule (96,75 ± 0,13 % contre 96,45 ± 0,10 %), environ trois écarts types, et 0,36 point de F1 macro. Le gain se voit sur chaque graine (+ 0,28, + 0,24 et + 0,37 point contre la même graine de F01), sur chaque tranche de nombre de pièces (+ 0,23, + 0,24 et + 0,46 point) et sur le F1 des deux mats (+ 0,36 et + 0,44 point). Son meilleur run (graine 3, 96,87 %) fait 2 238 erreurs en validation contre 2 491 pour le réseau livré de F01 : moins d'échecs et de mats confondus (1 718 contre 1 868) et moins de fausses alertes sur les plateaux sans échec (392 contre 447). Une cible de 0,933 empêche les sorties de grandir sans fin pour approcher une probabilité de 1, ce qui agit comme une régularisation : la perte de validation baisse plus longtemps, et l'arrêt anticipé coupe en moyenne à 41,7 époques au lieu de 29,7. L'écart entre entraînement et validation grandit un peu (1,56 point contre 0,98), sans coûter à la validation.
+- L'erreur quadratique perd 0,63 point d'exactitude (95,82 ± 0,24 %) et 0,68 point de F1 macro, sur chaque graine et chaque tranche, avec un écart type plus de deux fois plus grand. Elle traite chaque sortie comme une régression indépendante vers 1 ou 0 : elle punit aussi une bonne réponse trop sûre (une sortie de 3 pour la bonne classe coûte autant qu'une sortie de - 1) et ne met pas les classes en concurrence comme le softmax. Son écart entre entraînement et validation est le plus petit (0,51 point) : elle apprend moins, elle ne surapprend pas moins. Comme elle s'applique ici aux sorties brutes, l'argument habituel des gradients écrasés par un softmax ne la concerne pas ; c'est la mesure qui la départage.
+- Lire la perte sur la figure : la perte de validation est toujours la log loss des probabilités du softmax, quelle que soit la perte d'entraînement, donc l'arrêt anticipé et le calendrier suivent la même mesure pour les trois pertes. D'où une perte de validation de la MSE vers 0,6, au-dessus de sa perte d'entraînement (des sorties de 1 et 0 donnent au plus 0,58 de probabilité après softmax), et une perte de validation du lissage (0,15) sous sa perte d'entraînement, qui ne peut pas descendre sous l'entropie de la cible lissée (0,29). Seule la partie exactitude se compare d'une perte à l'autre.
+- Décision : D29 (lissage des libellés de 0,1 dans la configuration finale, réseau final réentraîné dans F02). L'entropie croisée reste la perte, l'erreur quadratique n'est pas retenue.
+
 ## H01 · Recherche aléatoire
 
 - Question : quelle configuration une recherche aléatoire trouve-t-elle dans l'espace borné par D26, à budget fixé ?
@@ -793,5 +861,37 @@ Les 10 meilleurs essais :
 ![Scores de validation](figures/f01_bars.png)
 
 - Lecture : les 3 runs refont exactement ceux de g5_02 dans H03 : mêmes configs résolues, mêmes historiques et mêmes métriques de validation, seules les durées changent. Le test confirme la validation : 96,40 ± 0,06 % contre 96,45 ± 0,10 %, soit 0,05 point d'écart (entre - 0,02 et + 0,13 point selon la graine), et chaque tranche de nombre de pièces est à 0,3 point au plus de sa validation. Les choix faits sur la validation depuis E01 ne sont donc pas sur-ajustés à elle. Depuis E01, le test gagne 10,8 points (85,58 % à 96,40 %) et le F1 macro 11,8 points (83,70 % à 95,45 %). Les erreurs gardent la forme vue en H03 : sur le test, le run livré fait 2 528 erreurs, dont 1 909 (75,5 %) confondent un échec et un mat de la même couleur ; aucune ne se trompe de couleur, et 98,5 % des plateaux sans échec sont bien reconnus. L'arrêt anticipé coupe les runs à 28 ou 33 époques, loin du plafond de 80.
-- Livraison : le run de la graine 2 (meilleure exactitude de validation, 96,52 %, test 96,47 %) est copié en `my_torch_network.nn` (4,3 Mo). Évalué avec numpy seul par `my_torch_analyzer --predict`, il retrouve les 96,52 % calculés sur GPU (69 063 plateaux de validation sur 71 554). Sur les 5 plateaux du sujet, il donne la sortie de l'exemple `full`, et `make check-dump` le charge et prédit dans l'image Epitech.
-- Décision : aucune nouvelle décision ; c'est le réseau livré de D27.
+- Livraison : le run de la graine 2 (meilleure exactitude de validation, 96,52 %, test 96,47 %) est copié en `my_torch_network.nn` (4,3 Mo), jusqu'à F02. Évalué avec numpy seul par `my_torch_analyzer --predict`, il retrouve les 96,52 % calculés sur GPU (69 063 plateaux de validation sur 71 554). Sur les 5 plateaux du sujet, il donne la sortie de l'exemple `full`, et `make check-dump` le charge et prédit dans l'image Epitech.
+- Décision : aucune nouvelle décision ; c'est le réseau livré de D27, remplacé ensuite par celui de F02 (D29).
+
+## F02 · Réseau final avec lissage des libellés
+
+- Question : la configuration finale avec le lissage des libellés (D29) tient-elle sur le test, et quel réseau livrer ?
+- Configuration : `configs/final.conf` (D29), celle de F01 (D27) avec un lissage des libellés de 0,1, sur tout le train
+- Variantes : final ; 3 graines ; évaluée sur val et sur test (jalon)
+- Commande : `python3 -m tools.bench.run experiments/f02_final.toml --workers 3 --backend cupy --resume`
+- Run : `runs/f02_final/`
+- Figures : `docs/figures/f02_curves.png`, `docs/figures/f02_confusion.png`, `docs/figures/f02_bars.png`
+- Poste : NVIDIA RTX 3080 (D21), 3 runs à la fois, 61 min, avec un checkpoint écrit à chaque époque.
+
+| Variante | Runs | Exactitude val (%) | F1 macro val (%) | F1 Checkmate White (%) | F1 Checkmate Black (%) | Écart train - val (points) | Époques | s / époque | Paramètres |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| final | 3 | 96,75 ± 0,13 | 95,87 ± 0,16 | 94,47 ± 0,13 | 94,92 ± 0,22 | 1,56 ± 0,17 | 41,7 | 76,5 | 1 063 203 |
+
+| Variante | Exactitude val 10_pieces (%) | Exactitude val 20_pieces (%) | Exactitude val many_pieces (%) |
+| --- | ---: | ---: | ---: |
+| final | 97,67 ± 0,06 | 96,27 ± 0,20 | 96,49 ± 0,11 |
+
+| Variante | Exactitude test (%) | F1 macro test (%) | Exactitude test 10_pieces (%) | Exactitude test 20_pieces (%) | Exactitude test many_pieces (%) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| final | 96,70 ± 0,16 | 95,83 ± 0,18 | 97,68 ± 0,14 | 96,41 ± 0,22 | 96,10 ± 0,12 |
+
+![Courbes d'apprentissage des 3 graines](figures/f02_curves.png)
+
+![Matrice de confusion du run livré en validation](figures/f02_confusion.png)
+
+![Scores de validation](figures/f02_bars.png)
+
+- Lecture : les 3 runs refont exactement ceux du lissage dans E11 : mêmes configs résolues, mêmes historiques et mêmes métriques de validation, seules les durées changent. Le test confirme la validation : 96,70 ± 0,16 % contre 96,75 ± 0,13 %, et chaque tranche de nombre de pièces reste à 0,4 point au plus de sa validation. Face à F01, le test gagne 0,30 point d'exactitude (96,70 % contre 96,40 %) et 0,38 point de F1 macro (95,83 % contre 95,45 %), le même gain qu'en validation : le choix du lissage, fait sur la validation, n'y est pas sur-ajusté. Depuis E01, le test gagne 11,1 points (85,58 % à 96,70 %). Le run livré fait 2 253 erreurs sur le test contre 2 528 pour celui de F01 ; 1 735 (77,0 %) confondent un échec et un mat de la même couleur, aucune ne se trompe de couleur, et 98,7 % des plateaux sans échec sont bien reconnus. L'arrêt anticipé coupe les runs à 34, 42 et 49 époques (meilleures époques 29, 37 et 44), loin du plafond de 80. Le checkpoint écrit à chaque époque (environ 25 Mo) n'a pas ralenti l'entraînement : 76,5 s par époque, contre 84,6 s pour F01, aussi avec 3 runs à la fois.
+- Livraison : le run de la graine 3 (meilleure exactitude de validation, 96,87 %, test 96,85 %) est copié en `my_torch_network.nn` (4,3 Mo). Évalué avec numpy seul, il retrouve exactement les 96,87 % de validation et les 96,85 % de test calculés sur GPU. Sur les 5 plateaux du sujet, il donne la sortie de l'exemple `full`, comme le réseau de F01, et `make check-dump` le charge et prédit dans l'image Epitech.
+- Décision : aucune nouvelle décision ; c'est le réseau livré de D29, qui remplace celui de F01.

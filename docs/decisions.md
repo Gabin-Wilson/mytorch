@@ -174,3 +174,10 @@ Décisions de l'équipe, qui priment sur le reste de la documentation. Une entr�
 - Pourquoi : les deux conditions prévues pour ouvrir la Partie 7 sont réunies : les trois quarts des erreurs restantes confondent un échec et un mat de la même couleur, et passer de 1,06 à 1,85 million de paramètres n'apporte plus rien (H03). Mais la configuration retenue gagne déjà 1,3 point sur la référence, et une convolution demande une couche et un encodeur nouveaux et des entraînements bien plus lents en numpy (D11), pour un gain incertain. Le temps restant va à la finalisation.
 - Preuve : H03.
 - Conséquence : la Partie 8 part de `configs/final.conf` (D27).
+
+## D29 · Lissage des libellés de 0,1
+
+- Décision : `configs/final.conf` ajoute à l'entropie croisée un lissage des libellés de 0,1 (cible de 0,933 pour la bonne classe et de 0,033 pour les autres). La configuration de D27 est figée dans `configs/f01_final.conf`, d'où partent F01 et E11. Le réseau livré est réentraîné avec la nouvelle configuration dans F02.
+- Pourquoi : sur 3 graines et tout le train, le lissage fait 96,75 ± 0,13 % en validation contre 96,45 ± 0,10 % sans lissage, environ trois écarts types ; chaque graine, chaque tranche de nombre de pièces et le F1 des deux mats gagnent. Il coûte environ 40 % d'époques en plus. L'erreur quadratique perd 0,63 point : l'entropie croisée reste la perte.
+- Preuve : E11.
+- Conséquence : F02 remplace F01 comme réseau livré ; `configs/reference.conf` ne change pas.

@@ -1,0 +1,17 @@
+# E11 (9.01): loss function, on the final configuration of D27 and the whole train split. The cross
+# entropy of that configuration is not trained again: its 3 runs are those of F01 (same resolved
+# configs, same seeds).
+
+[experiment]
+id = "e11_loss"
+base = "configs/f01_final.conf"
+seeds = [1, 2, 3]
+
+# Squared error between the raw outputs and the one-hot target, without softmax. Listed first as it
+# may need more epochs: with 4 workers, the other variant runs meanwhile.
+[variants.mse]
+training.loss = { type = "mse" }
+
+# Cross entropy against a softened target: 1 - 0.1 + 0.1 / 3 for the right class, 0.1 / 3 otherwise.
+[variants.smoothing]
+training.loss.label_smoothing = 0.1

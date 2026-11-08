@@ -140,3 +140,30 @@ def test_unknown_options_of_the_base_class() -> None:
 
     with pytest.raises(TypeError, match=r"unknown plain option\(s\) \['speed'\]"):
         Plain(0.1, speed=2.0)
+
+
+def test_state_round_trip_continues_the_same_steps() -> None:
+    first = make_optimizer({"type": "adam", "lr": 0.05})
+    _, net = train_xor(first, 10)
+    twin = build_network(XOR_NET, np.random.default_rng(1), {})
+    twin.set_weights(net.get_weights())
+    second = make_optimizer({"type": "adam", "lr": 0.05})
+    second.set_state(first.steps, first.get_state(), twin.parameters())
+    loss = SoftmaxCrossEntropy()
+    for optimizer, model in ((first, net), (second, twin)):
+        for _ in range(10):
+            loss.forward(model.forward(XOR_X, training=True), XOR_Y)
+            model.backward(loss.backward())
+            optimizer.step(model.parameters(), optimizer.lr)
+    assert second.steps == first.steps == 20
+    weights, twins = net.get_weights(), twin.get_weights()
+    assert all(np.array_equal(weights[name], twins[name]) for name in weights)
+
+
+def test_state_of_another_network_is_refused() -> None:
+    optimizer = make_optimizer({"type": "adam", "lr": 0.05})
+    _, net = train_xor(optimizer, 2)
+    state = optimizer.get_state()
+    wrong = {key.replace("0.dense", "9.dense"): value for key, value in state.items()}
+    with pytest.raises(ValueError, match="does not match"):
+        make_optimizer({"type": "adam", "lr": 0.05}).set_state(2, wrong, net.parameters())

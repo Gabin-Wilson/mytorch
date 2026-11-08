@@ -82,7 +82,11 @@ def _check_components(training: TrainConfig) -> None:
                 f"training.loss.class_weights: unknown mode '{weights}' "
                 f"(expected {', '.join(CLASS_WEIGHT_MODES)} or a list)"
             )
-        loss["class_weights"] = None
+        # As in the trainer, "none" removes the option, so losses without weights accept it.
+        if weights == CLASS_WEIGHT_MODES[0]:
+            del loss["class_weights"]
+        else:
+            loss["class_weights"] = None
     _checked("training.loss: ", lambda: make_loss(loss))
     _checked("training.optimizer: ", lambda: make_optimizer(training.optimizer))
     _checked("training.schedule: ", lambda: make_schedule(training.schedule, training.epochs))

@@ -14,6 +14,7 @@ from analyzer.chessfile import read_chessfile
 from analyzer.errors import AnalyzerError
 from analyzer.training import train_network
 from my_torch import backend
+from my_torch.checkpoint import read_meta
 from my_torch.config import ConfigError, merge, parse_config
 from my_torch.defaults import BACKENDS, DEFAULT_BACKEND
 from my_torch.network import build_network
@@ -32,6 +33,9 @@ VARIANT_KEYS = ("train_fraction", "max_epochs", "backend")
 # Seed of the stratified subset drawn when train_fraction is below 1, the same for every run.
 SUBSET_SEED = 0
 MODEL = "model.nn"
+METRICS = "metrics.json"
+# Training state saved after each epoch, removed once the run is written.
+CHECKPOINT = "checkpoint.npz"
 
 
 class ExperimentError(Exception):
@@ -61,6 +65,8 @@ class Job:
     output: Path
     cache_dir: Path
     backend: str = DEFAULT_BACKEND
+    # Keep a finished run, resume an interrupted one from its checkpoint.
+    resume: bool = False
 
 
 @dataclass(frozen=True)
@@ -115,6 +121,7 @@ def plan_jobs(
     runs_dir: Path = RUNS_DIR,
     cache_dir: Path = CACHE_DIR,
     backend_name: str = DEFAULT_BACKEND,
+    resume: bool = False,
 ) -> list[Job]:
     try:
         with experiment.base.open("rb") as handle:
@@ -153,12 +160,20 @@ def plan_jobs(
                     output,
                     cache_dir,
                     settings["backend"],
+                    resume,
                 )
             )
     return jobs
 
 
 def run_job(job: Job) -> RunResult:
+    finished = _finished(job)
+    if finished is not None:
+        return finished
+    checkpoint = job.output / CHECKPOINT
+    if not job.resume:
+        checkpoint.unlink(missing_ok=True)
+    earlier = _checkpoint_seconds(checkpoint)
     # Each run sets its backend first: the network is built with it, the data stays on the host.
     backend.use(job.backend)
     config = parse_config(job.config)
@@ -168,12 +183,12 @@ def run_job(job: Job) -> RunResult:
     val = eval_data(job.splits_dir / "val.txt", metadata, job.cache_dir)
     network = build_network(config.network, np.random.default_rng(job.seed), metadata)
     loaded = LoadedNetwork(network, config.training, network.metadata, job.seed)
+    job.output.mkdir(parents=True, exist_ok=True)
     start = time.perf_counter()
-    network, history = train_network(loaded, train, val)
-    seconds = time.perf_counter() - start
+    network, history = train_network(loaded, train, val, checkpoint=checkpoint)
+    seconds = time.perf_counter() - start + earlier
     best = history.epochs[history.best_epoch - 1]
     trained = {"epochs": len(history.epochs), "best_val_accuracy": best.val_accuracy}
-    job.output.mkdir(parents=True, exist_ok=True)
     save(job.output / MODEL, network, config.training, seed=job.seed, trained=trained)
     scores = {
         name: evaluate_loaded(loaded, read_chessfile(job.splits_dir / f"{name}.txt", True))
@@ -196,8 +211,29 @@ def run_job(job: Job) -> RunResult:
     }
     _write_json(job.output / "config.json", job.config)
     _write_json(job.output / "history.json", history.to_dict())
-    _write_json(job.output / "metrics.json", metrics)
+    _write_json(job.output / METRICS, metrics)
+    checkpoint.unlink(missing_ok=True)
     return RunResult(job.experiment, job.variant, job.seed, job.output, metrics)
+
+
+def _finished(job: Job) -> RunResult | None:
+    path = job.output / METRICS
+    if not job.resume or not path.exists():
+        return None
+    saved = json.loads((job.output / "config.json").read_text(encoding="utf-8"))
+    if saved != json.loads(json.dumps(job.config)):
+        raise ExperimentError(
+            f"{job.output}: trained with another config, remove it or run without --resume"
+        )
+    metrics = json.loads(path.read_text(encoding="utf-8"))
+    return RunResult(job.experiment, job.variant, job.seed, job.output, metrics)
+
+
+def _checkpoint_seconds(path: Path) -> float:
+    # Training time of the epochs done before an interruption, kept in the time of the run.
+    if not path.exists():
+        return 0.0
+    return sum(log["seconds"] for log in read_meta(path)["logs"])
 
 
 def run_experiment(
@@ -207,11 +243,13 @@ def run_experiment(
     runs_dir: Path = RUNS_DIR,
     cache_dir: Path = CACHE_DIR,
     backend_name: str = DEFAULT_BACKEND,
+    resume: bool = False,
 ) -> list[RunResult]:
     # Imported here because tools.bench.parallel builds on this module.
     from tools.bench.parallel import run_many
 
-    jobs = plan_jobs(load_experiment(path), splits_dir, runs_dir, cache_dir, backend_name)
+    experiment = load_experiment(path)
+    jobs = plan_jobs(experiment, splits_dir, runs_dir, cache_dir, backend_name, resume)
     return run_many(jobs, workers)
 
 
@@ -249,9 +287,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=DEFAULT_BACKEND,
         help="array library of the runs (cupy computes on the GPU and is optional)",
     )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="keep the finished runs and resume the interrupted ones from their checkpoint",
+    )
     args = parser.parse_args(argv)
     try:
-        for result in run_experiment(args.experiment, args.workers, backend_name=args.backend):
+        results = run_experiment(
+            args.experiment, args.workers, backend_name=args.backend, resume=args.resume
+        )
+        for result in results:
             print(summary(result), flush=True)
     except (ExperimentError, AnalyzerError, ConfigError, ValueError, OSError) as error:
         print(f"error: {error}", file=sys.stderr)

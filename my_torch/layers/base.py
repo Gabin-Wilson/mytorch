@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from typing import Any, ClassVar, Self
 
 import numpy as np
@@ -24,6 +25,14 @@ class Layer(ABC):
 
     def options(self) -> dict[str, Any]:
         return {}
+
+    # State of the random generator a layer draws from in training, kept by checkpoints.
+    def random_state(self) -> dict[str, Any] | None:
+        return None
+
+    def set_random_state(self, state: Mapping[str, Any] | None) -> None:
+        if state is not None:
+            raise ValueError(f"{self.kind} layer has no random state")
 
     def spec(self) -> dict[str, Any]:
         return {"type": self.kind, **self.options()}

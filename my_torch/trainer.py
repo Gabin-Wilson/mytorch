@@ -1,12 +1,15 @@
+import json
 import time
 from collections.abc import Callable, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import asdict, dataclass, fields
+from pathlib import Path
 from typing import Any, Self
 
 import numpy as np
 
 from my_torch.backend import to_host
+from my_torch.checkpoint import CheckpointError, group, load_checkpoint, save_checkpoint
 from my_torch.defaults import (
     CLASS_WEIGHT_MODES,
     EARLY_STOPPING,
@@ -41,6 +44,7 @@ MONITORS = {
 STOP_OPTIONS = ("monitor", "patience", "min_delta", "restore_best")
 
 type Dataset = tuple[np.ndarray, np.ndarray]
+type Weights = Mapping[str, np.ndarray]
 
 
 @dataclass(frozen=True)
@@ -118,6 +122,7 @@ def fit(
     val: Dataset | None,
     cfg: TrainConfig,
     callbacks: Sequence[Callback] = (),
+    checkpoint: str | Path | None = None,
 ) -> History:
     x, y = train
     if len(x) == 0:
@@ -130,29 +135,26 @@ def fit(
     optimizer = make_optimizer(cfg.optimizer)
     schedule = make_schedule(cfg.schedule, cfg.epochs)
     stopper = EarlyStopping(cfg.early_stopping, has_val=val is not None)
-    logs: list[EpochLog] = []
-    for epoch in range(1, cfg.epochs + 1):
+    state = TrainingState(cfg, net, rng, optimizer, stopper)
+    # With a checkpoint, the state is saved after each epoch, and an existing file is resumed.
+    logs = state.resume(checkpoint) if checkpoint and Path(checkpoint).exists() else []
+    while len(logs) < cfg.epochs and not stopper.stopped:
         start = time.perf_counter()
-        lr = schedule.lr(epoch - 1, optimizer.lr, History(tuple(logs), 0, False))
+        lr = schedule.lr(len(logs), optimizer.lr, History(tuple(logs), 0, False))
         train_loss, train_accuracy = _train_epoch(
             net, train, cfg.batch_size, loss, optimizer, lr, rng
         )
         val_loss, val_accuracy, val_f1 = _evaluate(net, val, classes)
+        seconds = time.perf_counter() - start
         log = EpochLog(
-            epoch,
-            lr,
-            time.perf_counter() - start,
-            train_loss,
-            train_accuracy,
-            val_loss,
-            val_accuracy,
-            val_f1,
+            len(logs) + 1, lr, seconds, train_loss, train_accuracy, val_loss, val_accuracy, val_f1
         )
         logs.append(log)
         for callback in callbacks:
             callback(log)
-        if stopper.update(log, net):
-            break
+        stopper.update(log, net)
+        if checkpoint:
+            state.save(checkpoint, logs)
     stopper.restore(net, logs[-1].epoch)
     return History(tuple(logs), stopper.best_epoch, stopper.stopped)
 
@@ -204,10 +206,65 @@ class EarlyStopping:
         if self.best_weights is not None and self.best_epoch != last_epoch:
             net.set_weights(self.best_weights)
 
+    def state(self) -> dict[str, Any]:
+        return {
+            "best_value": self.best_value,
+            "best_epoch": self.best_epoch,
+            "waited": self.waited,
+            "stopped": self.stopped,
+        }
+
+    def load_state(self, state: Mapping[str, Any], best_weights: Weights | None) -> None:
+        self.best_value, self.best_epoch = state["best_value"], state["best_epoch"]
+        self.waited, self.stopped = state["waited"], state["stopped"]
+        self.best_weights = dict(best_weights) if self.restore_best and best_weights else None
+
     def _improves(self, value: float, best: float) -> bool:
         if self.lower_is_better:
             return value < best - self.min_delta
         return value > best + self.min_delta
+
+
+@dataclass(frozen=True)
+class TrainingState:
+    cfg: TrainConfig
+    net: Network
+    rng: np.random.Generator
+    optimizer: Optimizer
+    stopper: EarlyStopping
+
+    def save(self, path: str | Path, logs: Sequence[EpochLog]) -> None:
+        meta = {
+            **self.identity(),
+            "logs": [asdict(log) for log in logs],
+            "rng": self.rng.bit_generator.state,
+            "layers": self.net.random_state(),
+            "optimizer_steps": self.optimizer.steps,
+            "stopper": self.stopper.state(),
+        }
+        arrays = {f"weights/{name}": value for name, value in self.net.get_weights().items()}
+        best = self.stopper.best_weights or {}
+        arrays.update({f"best/{name}": value for name, value in best.items()})
+        arrays.update({f"optimizer/{key}": v for key, v in self.optimizer.get_state().items()})
+        save_checkpoint(path, meta, arrays)
+
+    def resume(self, path: str | Path) -> list[EpochLog]:
+        meta, arrays = load_checkpoint(path)
+        if {key: meta.get(key) for key in self.identity()} != self.identity():
+            raise CheckpointError(
+                f"{path}: checkpoint of another training, remove it to start over"
+            )
+        self.net.set_weights(group(arrays, "weights"))
+        self.net.set_random_state(meta["layers"])
+        self.rng.bit_generator.state = meta["rng"]
+        params = self.net.parameters()
+        self.optimizer.set_state(meta["optimizer_steps"], group(arrays, "optimizer"), params)
+        self.stopper.load_state(meta["stopper"], group(arrays, "best"))
+        return [EpochLog(**log) for log in meta["logs"]]
+
+    def identity(self) -> dict[str, Any]:
+        # Through JSON, as in the file, so that tuples and lists compare equal.
+        return json.loads(json.dumps({"config": self.cfg.to_dict(), "network": self.net.spec()}))
 
 
 def _train_epoch(

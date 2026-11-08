@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
@@ -46,3 +47,12 @@ class Dropout(Layer):
 
     def options(self) -> dict[str, Any]:
         return {"rate": self.rate}
+
+    def random_state(self) -> dict[str, Any] | None:
+        return None if self._rng is None else self._rng.bit_generator.state
+
+    def set_random_state(self, state: Mapping[str, Any] | None) -> None:
+        if (state is None) != (self._rng is None):
+            raise ValueError("dropout random state does not match the layer")
+        if self._rng is not None:
+            self._rng.bit_generator.state = dict(state or {})

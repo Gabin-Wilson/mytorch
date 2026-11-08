@@ -123,3 +123,24 @@ def test_without_dropout_mc_equals_the_plain_prediction() -> None:
     np.testing.assert_allclose(std, 0, atol=1e-6)
     with pytest.raises(ValueError, match="samples"):
         net.predict_mc(x, samples=0, rng=np.random.default_rng(0))
+
+
+def test_random_state_round_trip() -> None:
+    net = network(0.5)
+    saved = net.random_state()
+    first = net.forward(inputs(), training=True)
+    net.set_random_state(saved)
+    assert np.array_equal(net.forward(inputs(), training=True), first)
+
+
+def test_random_states_must_match_the_layers() -> None:
+    net = network(0.5)
+    states = net.random_state()
+    with pytest.raises(ValueError, match="random states for"):
+        net.set_random_state(states[:-1])
+    with pytest.raises(ValueError, match="does not match"):
+        net.set_random_state([None] * len(states))
+    with pytest.raises(ValueError, match="no random state"):
+        net.set_random_state([{"x": 1}] * len(states))
+    with pytest.raises(ValueError, match="does not match"):
+        Dropout(0.5).set_random_state({"x": 1})

@@ -243,10 +243,10 @@ def test_invalid_variant_names_the_variant(workspace: Path) -> None:
 def test_main_prints_one_line_per_run(
     workspace: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    calls: list[tuple[int, str]] = []
+    calls: list[tuple[int, str, bool]] = []
 
-    def fake(path: Path, count: int, backend_name: str) -> list[run.RunResult]:
-        calls.append((count, backend_name))
+    def fake(path: Path, count: int, backend_name: str, resume: bool) -> list[run.RunResult]:
+        calls.append((count, backend_name, resume))
         return launch(workspace)
 
     monkeypatch.setattr(run, "run_experiment", fake)
@@ -254,9 +254,105 @@ def test_main_prints_one_line_per_run(
     lines = capsys.readouterr().out.splitlines()
     assert len(lines) == 4
     assert lines[0].startswith("e99_test reference s1: val accuracy ")
-    assert calls == [(3, "cupy")]
+    assert run.main([str(workspace / "e99.toml"), "--resume"]) == 0
+    assert calls == [(3, "cupy", False), (1, "numpy", True)]
 
 
 def test_main_reports_errors(workspace: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert run.main([str(workspace / "absent.toml")]) == run.EXIT_ERROR
     assert capsys.readouterr().err.startswith("error: ")
+
+
+def resumed_launch(workspace: Path) -> list[run.RunResult]:
+    return run_experiment(
+        workspace / "e99.toml",
+        splits_dir=workspace / "splits",
+        runs_dir=workspace / "runs",
+        cache_dir=workspace / "cache",
+        resume=True,
+    )
+
+
+def without_seconds(data: Any) -> Any:
+    if isinstance(data, dict):
+        return {k: without_seconds(v) for k, v in data.items() if "seconds" not in k}
+    if isinstance(data, list):
+        return [without_seconds(item) for item in data]
+    return data
+
+
+class StopTrainingError(Exception):
+    pass
+
+
+def single_job(workspace: Path, runs_dir: str, resume: bool) -> run.Job:
+    text = EXPERIMENT.replace("max_epochs = 2", "max_epochs = 4").replace("[1, 2]", "[1]")
+    (workspace / "e98.toml").write_text(text.format(base=(workspace / "base.conf").as_posix()))
+    jobs = run.plan_jobs(
+        load_experiment(workspace / "e98.toml"),
+        workspace / "splits",
+        workspace / runs_dir,
+        workspace / "cache",
+        resume=resume,
+    )
+    return jobs[0]
+
+
+def interrupt(monkeypatch: pytest.MonkeyPatch, epoch: int) -> None:
+    original = run.train_network
+
+    def stop(log: Any) -> None:
+        if log.epoch == epoch:
+            raise StopTrainingError
+
+    def interrupted(loaded: Any, train: Any, val: Any, checkpoint: Path) -> Any:
+        return original(loaded, train, val, [stop], checkpoint)
+
+    monkeypatch.setattr(run, "train_network", interrupted)
+
+
+def test_resume_keeps_the_finished_runs(workspace: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    first = launch(workspace)
+    monkeypatch.setattr(run, "train_network", None)
+    again = resumed_launch(workspace)
+    assert [r.metrics for r in again] == [r.metrics for r in first]
+
+
+def test_an_interrupted_run_resumes_from_its_checkpoint(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    expected = run.run_job(single_job(workspace, "straight", resume=False))
+    job = single_job(workspace, "runs", resume=True)
+    with monkeypatch.context() as patch:
+        interrupt(patch, epoch=3)
+        with pytest.raises(StopTrainingError):
+            run.run_job(job)
+    checkpoint = job.output / run.CHECKPOINT
+    assert len(run.read_meta(checkpoint)["logs"]) == 2
+    result = run.run_job(job)
+    assert not checkpoint.exists()
+    assert without_seconds(result.metrics) == without_seconds(expected.metrics)
+    history = json.loads((job.output / "history.json").read_text())
+    straight = json.loads((expected.directory / "history.json").read_text())
+    assert without_seconds(history) == without_seconds(straight)
+
+
+def test_without_resume_a_checkpoint_is_dropped(workspace: Path) -> None:
+    job = single_job(workspace, "runs", resume=False)
+    job.output.mkdir(parents=True)
+    (job.output / run.CHECKPOINT).write_text("left by an old run")
+    run.run_job(job)
+    assert not (job.output / run.CHECKPOINT).exists()
+    broken = single_job(workspace, "other", resume=True)
+    broken.output.mkdir(parents=True)
+    (broken.output / run.CHECKPOINT).write_text("left by an old run")
+    with pytest.raises(ValueError, match="unreadable checkpoint"):
+        run.run_job(broken)
+
+
+def test_resume_refuses_a_run_of_another_config(workspace: Path) -> None:
+    launch(workspace)
+    base = workspace / "base.conf"
+    base.write_text(BASE.replace("lr = 0.003", "lr = 0.001"))
+    with pytest.raises(ExperimentError, match="another config"):
+        resumed_launch(workspace)
