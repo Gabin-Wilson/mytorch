@@ -44,10 +44,14 @@ function setupTabs(onShow) {
   return (panel) => show(tabs.find((tab) => tab.getAttribute("aria-controls") === panel));
 }
 
-function fail(error) {
+function showBanner(message) {
   const banner = document.getElementById("banner");
-  banner.textContent = `${error.message}. Serve the page with "make -C bonus serve" and open it from there.`;
+  banner.textContent = `${message}.`;
   banner.hidden = false;
+}
+
+function fail(error) {
+  showBanner(`${error.message}. Serve the page with "make -C bonus serve" and open it from there`);
 }
 
 async function start() {
@@ -62,6 +66,9 @@ async function start() {
     fetchOk(config.data.progression).then((response) => response.json()),
   ]);
   const network = loadNetwork(buffer);
+  if (JSON.stringify(network.header.trained) !== JSON.stringify(mistakes.trained)) {
+    showBanner("The Mistakes tab and the figures describe another network: run \"make -C bonus figures\"");
+  }
   document.getElementById("weight-count").textContent =
     `${network.parameters.toLocaleString("en-US")} weights`;
   const pieceTheme = (piece) => config.pieces.replace("{piece}", piece);

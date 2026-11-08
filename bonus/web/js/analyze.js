@@ -106,40 +106,37 @@ function setupControls(state, refresh, load, config) {
   $("rethink").addEventListener("click", refresh);
 }
 
-export function setupAnalyze({ config, network, Chess, pieceTheme }) {
-  const rate = network.dropoutRates[0] ?? 0;
-  $("dropout-rate").textContent = PERCENT.format(rate);
-  const thinker = createThinker(network, config.gauge, renderVotes);
-  const state = { side: "w", tail: EDITED_TAIL, loading: false };
+function syncControls(state, config, fen) {
+  document.querySelectorAll("[data-side]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.side === state.side));
+  });
+  $("fen").value = fen;
+  const example = config.examples.find((item) => item.fen === fen);
+  $("examples").value = example ? example.fen : "";
+}
 
-  const refresh = () => {
-    document.querySelectorAll("[data-side]").forEach((button) => {
-      button.setAttribute("aria-pressed", String(button.dataset.side === state.side));
-    });
-    const fen = `${state.board.fen()} ${state.side} ${state.tail}`;
-    $("fen").value = fen;
-    const example = config.examples.find((item) => item.fen === fen);
-    $("examples").value = example ? example.fen : "";
-    let board;
-    try {
-      board = parseFen(fen);
-    } catch (error) {
-      if (!(error instanceof FenError)) throw error;
-      thinker.stop();
-      showError(error.message);
-      return;
-    }
-    const prepared = network.prepare(board);
-    const probabilities = network.probabilities(prepared);
-    const answer = argmax(probabilities);
-    $("answer").textContent = toLabel(answer, board);
-    $("answer").classList.remove("error");
-    renderProbabilities(probabilities, board);
-    showRules(rulesVerdict(Chess, fen, board), toLabel(answer, board));
-    thinker.start(prepared, answer, board);
-  };
+function evaluate({ network, Chess, thinker }, fen) {
+  let board;
+  try {
+    board = parseFen(fen);
+  } catch (error) {
+    if (!(error instanceof FenError)) throw error;
+    thinker.stop();
+    showError(error.message);
+    return;
+  }
+  const prepared = network.prepare(board);
+  const probabilities = network.probabilities(prepared);
+  const answer = argmax(probabilities);
+  $("answer").textContent = toLabel(answer, board);
+  $("answer").classList.remove("error");
+  renderProbabilities(probabilities, board);
+  showRules(rulesVerdict(Chess, fen, board), toLabel(answer, board));
+  thinker.start(prepared, answer, board);
+}
 
-  const load = (text) => {
+function makeLoad(state, refresh) {
+  return (text) => {
     const fields = text.trim().split(/\s+/);
     try {
       parseFen(text);
@@ -155,8 +152,10 @@ export function setupAnalyze({ config, network, Chess, pieceTheme }) {
     state.loading = false;
     refresh();
   };
+}
 
-  state.board = Chessboard("board", {
+function createBoard(state, config, pieceTheme, refresh) {
+  return Chessboard("board", {
     position: config.examples[0].fen.split(" ")[0],
     draggable: true,
     sparePieces: true,
@@ -168,19 +167,34 @@ export function setupAnalyze({ config, network, Chess, pieceTheme }) {
       setTimeout(refresh, 0);
     },
   });
-  state.align = () => {
-    const squares = document.querySelector("#board .board-b72b1");
-    const bar = $("evalbar");
-    bar.style.marginTop = `${squares.offsetTop}px`;
-    bar.style.height = `${squares.offsetHeight}px`;
+}
+
+// Keeps the vote bar as tall as the squares, between the two rows of spare pieces.
+function alignBar() {
+  const squares = document.querySelector("#board .board-b72b1");
+  const bar = $("evalbar");
+  bar.style.marginTop = `${squares.offsetTop}px`;
+  bar.style.height = `${squares.offsetHeight}px`;
+}
+
+export function setupAnalyze({ config, network, Chess, pieceTheme }) {
+  $("dropout-rate").textContent = PERCENT.format(network.dropoutRates[0] ?? 0);
+  const thinker = createThinker(network, config.gauge, renderVotes);
+  const state = { side: "w", tail: EDITED_TAIL, loading: false, align: alignBar };
+  const refresh = () => {
+    const fen = `${state.board.fen()} ${state.side} ${state.tail}`;
+    syncControls(state, config, fen);
+    evaluate({ network, Chess, thinker }, fen);
   };
+  const load = makeLoad(state, refresh);
+  state.board = createBoard(state, config, pieceTheme, refresh);
   setupControls(state, refresh, load, config);
   const resize = () => {
     state.board.resize();
-    state.align();
+    alignBar();
   };
   window.addEventListener("resize", resize);
   load(config.examples[0].fen);
-  state.align();
+  alignBar();
   return { load, resize };
 }

@@ -119,6 +119,7 @@ def build(settings: dict[str, Any]) -> None:
     data_dir.mkdir(parents=True, exist_ok=True)
     payload = {
         "network": require(paths, "network", str, "paths"),
+        "trained": dict(loaded.trained),
         "positions": len(entries),
         "passes": passes,
         "mistakes": [asdict(m) for m in mistakes],

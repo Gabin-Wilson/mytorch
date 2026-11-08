@@ -13,7 +13,7 @@ Tout ce qui suit vit dans `bonus/` et sort du périmètre noté : ni l'analyzer,
 ## Démo dans le navigateur
 
 - La page lit directement `my_torch_network.nn` : en-tête JSON puis poids en float32. Le passage avant (couches denses, elu, softmax), le découpage de la FEN, l'encodage `canonical768` et les libellés `canonical3` sont refaits en JavaScript dans `bonus/web/js/network.js`, sans bibliothèque de calcul.
-- La page n'embarque aucune copie des poids : quand le réseau livré change, elle suit sans rien relancer.
+- La page n'embarque aucune copie des poids : quand le réseau livré change, l'onglet Analyze suit sans rien relancer. Les onglets Mistakes et Journey et les deux figures lisent des données générées : il faut relancer `make -C bonus figures`, et la page affiche un avertissement tant que ce n'est pas fait.
 - Parité vérifiée par `make -C bonus test` sur 200 positions de validation tirées au hasard : probabilités à 2e-6 près de numpy, et libellés identiques à ceux de `my_torch_analyzer --predict`.
 - Onglet Analyze : on déplace les pièces, on colle une FEN ou on choisit un exemple. La réponse affichée est celle du programme (dropout coupé), avec la probabilité de chaque classe.
 - Jauge de confiance : la page repose ensuite la question 100 fois en coupant au hasard 18 % des neurones de la première couche cachée (MC dropout, comme en E10), une passe par image. La barre à gauche de l'échiquier et le compteur « X / 100 » se remplissent en direct. Plus les passes sont d'accord, plus le réseau est sûr.
